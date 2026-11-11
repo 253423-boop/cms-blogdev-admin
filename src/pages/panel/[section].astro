@@ -1,0 +1,20 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import EmptyState from "../../components/ui/EmptyState.astro";
+const sections = {
+  sitios: ["Sitios", "La gestión de sitios se conectará a API 1 en una etapa posterior."],
+  publicaciones: ["Publicaciones", "El editor y la lista se habilitarán con datos reales."],
+  borradores: ["Borradores", "Los flujos editoriales aún no están conectados."],
+  categorias: ["Categorías", "La organización editorial se integrará después."],
+  plantilla: ["Plantilla", "La edición de la plantilla estándar se implementará después."],
+  previsualizacion: ["Previsualización", "Los accesos temporales de construcción se conectarán después."],
+  metricas: ["Métricas", "Las consultas reales de API 3 aparecerán cuando haya datos disponibles."],
+  despliegue: ["Publicación y despliegue", "Las solicitudes de construcción y despliegue se integrarán después."],
+} as const;
+const sectionParam = Astro.params.section;
+if (!sectionParam || !(sectionParam in sections)) return Astro.redirect("/panel/");
+const section = sectionParam as keyof typeof sections;
+const [title, detail] = sections[section];
+---
+<AdminLayout title={`${title} | CMS BlogDev`}><section class="placeholder-page"><p class="section-label">Módulo</p><h1>{title}</h1><EmptyState title="Módulo preparado" detail={detail} /></section></AdminLayout>
+<style>h1 { margin: .45rem 0 0; font-family: Georgia, serif; font-size: clamp(2.4rem, 5vw, 4.4rem); font-weight: 500; letter-spacing: -.05em; }</style>

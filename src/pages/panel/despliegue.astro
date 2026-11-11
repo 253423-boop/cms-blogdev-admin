@@ -1,0 +1,16 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { DesplieguePanel } from "../../components/admin/DesplieguePanel";
+---
+
+<AdminLayout title="Publicación y Despliegue | CMS BlogDev">
+  <section class="page-heading">
+    <div>
+      <p class="section-label">Pipeline de Entrega</p>
+      <h1>Publicación y Despliegue</h1>
+      <p>Orquesta la generación estática SSG en API 2 y el despliegue automático a producción en Vercel.</p>
+    </div>
+  </section>
+
+  <DesplieguePanel client:load />
+</AdminLayout>

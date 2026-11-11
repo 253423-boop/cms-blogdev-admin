@@ -1,0 +1,8 @@
+---
+import "../styles/globals.css";
+import { Sidebar } from "../components/admin/Sidebar";
+import "../components/admin/Sidebar.css";
+const { title = "Panel | BlogDev" } = Astro.props;
+const currentPath = Astro.url.pathname;
+---
+<!doctype html><html lang="es"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width" /><title>{title}</title></head><body><div class="admin-shell"><Sidebar client:load currentPath={currentPath} /><div class="admin-content"><header class="topbar"><div><p class="topbar__eyebrow">CMS BlogDev</p><p class="topbar__title">Espacio editorial</p></div><p class="topbar__status">Estructura local preparada</p></header><main class="admin-main"><slot /></main></div></div></body></html>

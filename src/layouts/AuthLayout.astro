@@ -1,0 +1,6 @@
+---
+import "../styles/globals.css";
+const { title = "Acceso | BlogDev" } = Astro.props;
+---
+<!doctype html><html lang="es"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width" /><title>{title}</title></head><body><main class="auth-shell"><slot /></main></body></html>
+<style>.auth-shell { display: grid; min-height: 100vh; place-items: center; padding: 1.25rem; background: radial-gradient(circle at top left, #eadbd5, transparent 38%), var(--canvas); }</style>

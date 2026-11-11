@@ -1,0 +1,30 @@
+const apiBaseUrl = import.meta.env.PUBLIC_API1_BASE_URL.replace(/\/$/, "");
+
+interface RouteContext {
+  url: URL;
+  request: Request;
+  redirect: (path: string) => Response;
+}
+
+export async function guardAdminRoute(context: RouteContext, next: () => Promise<Response>): Promise<Response> {
+  const { pathname } = context.url;
+  const isLogin = pathname === "/login/" || pathname === "/login";
+  const isPanel = pathname === "/panel/" || pathname === "/panel" || pathname.startsWith("/panel/");
+  if (!isLogin && !isPanel) return next();
+
+  try {
+    const session = await fetch(`${apiBaseUrl}/auth/me`, {
+      headers: { Cookie: context.request.headers.get("cookie") ?? "" },
+    });
+    if (session.ok) {
+      const response = isLogin ? context.redirect("/panel/") : await next();
+      const renewedCookie = session.headers.get("set-cookie");
+      if (renewedCookie) response.headers.append("set-cookie", renewedCookie);
+      return response;
+    }
+  } catch {
+    return isPanel ? context.redirect("/login/?reason=conexion") : next();
+  }
+
+  return isPanel ? context.redirect("/login/?reason=sesion") : next();
+}

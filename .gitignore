@@ -1,0 +1,28 @@
+# Dependencies and build outputs
+node_modules/
+dist/
+.astro/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+*credentials*.json
+*service-account*.json
+*service_account*.json
+*secret*.json
+
+# Test and coverage caches
+.pytest_cache/
+.coverage
+coverage/
+*.log
+logs/
+tmp/
+temp/
+*.tmp

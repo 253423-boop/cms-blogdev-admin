@@ -1,0 +1,19 @@
+---
+import AuthLayout from "../layouts/AuthLayout.astro";
+import Card from "../components/ui/Card.astro";
+import { LoginForm } from "../components/auth/LoginForm";
+
+const reason = Astro.url.searchParams.get("reason");
+const notice = reason === "conexion"
+  ? "No se pudo verificar la sesión. Comprueba que API 1 esté disponible."
+  : reason === "sesion"
+    ? "Tu sesión no es válida o ha expirado."
+    : undefined;
+---
+<AuthLayout title="Acceso | CMS BlogDev"><div class="login-card"><Card eyebrow="CMS BlogDev" title="Acceso administrativo"><p>Introduce tus credenciales para abrir el espacio editorial.</p>{notice && <p class="login-notice" role="status">{notice}</p>}<LoginForm client:load /></Card></div></AuthLayout>
+<style>
+  .login-card { width: min(100%, 31rem); }
+  .login-card > :global(.card) { padding: clamp(1.5rem, 5vw, 2.5rem); }
+  p { color: var(--muted); line-height: 1.65; }
+  .login-notice { padding: .75rem 1rem; border: 1px solid #e5cbc6; border-radius: .6rem; background: #f9ece9; color: var(--rose-deep); font-size: .88rem; }
+</style>
