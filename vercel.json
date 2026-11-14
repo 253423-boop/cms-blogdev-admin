@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/api1/:path*",
+      "destination": "https://cms-blogdev-ivanna.duckdns.org/api1/:path*"
+    }
+  ]
+}

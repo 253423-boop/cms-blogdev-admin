@@ -15,7 +15,7 @@ export class ApiError extends Error {
   }
 }
 
-const baseUrl = import.meta.env.PUBLIC_API1_BASE_URL.replace(/\/$/, "");
+const baseUrl = (import.meta.env.PUBLIC_API1_BASE_URL ?? "/api1").replace(/\/$/, "");
 const csrfStorageKey = "cms-blogdev.csrf";
 let sessionRequest: Promise<AdminSession> | undefined;
 

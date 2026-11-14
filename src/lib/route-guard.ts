@@ -1,4 +1,4 @@
-const apiBaseUrl = import.meta.env.PUBLIC_API1_BASE_URL.replace(/\/$/, "");
+const apiBaseUrl = (import.meta.env.PUBLIC_API1_BASE_URL ?? "/api1").replace(/\/$/, "");
 
 interface RouteContext {
   url: URL;
@@ -13,7 +13,10 @@ export async function guardAdminRoute(context: RouteContext, next: () => Promise
   if (!isLogin && !isPanel) return next();
 
   try {
-    const session = await fetch(`${apiBaseUrl}/auth/me`, {
+    const authUrl = apiBaseUrl.startsWith("http")
+      ? `${apiBaseUrl}/auth/me`
+      : new URL(`${apiBaseUrl.replace(/^\/?/, "/")}/auth/me`, context.url).toString();
+    const session = await fetch(authUrl, {
       headers: { Cookie: context.request.headers.get("cookie") ?? "" },
     });
     if (session.ok) {
