@@ -12,12 +12,20 @@ export async function guardAdminRoute(context: RouteContext, next: () => Promise
   const isPanel = pathname === "/panel/" || pathname === "/panel" || pathname.startsWith("/panel/");
   if (!isLogin && !isPanel) return next();
 
+  const cookieHeader = context.request.headers.get("cookie") ?? "";
+
+  // Si visita el login sin cookie de sesion, servir el formulario de inmediato
+  if (isLogin && !cookieHeader.includes("cms_blogdev_session")) {
+    return next();
+  }
+
   try {
     const authUrl = apiBaseUrl.startsWith("http")
       ? `${apiBaseUrl}/auth/me`
       : new URL(`${apiBaseUrl.replace(/^\/?/, "/")}/auth/me`, context.url).toString();
     const session = await fetch(authUrl, {
-      headers: { Cookie: context.request.headers.get("cookie") ?? "" },
+      headers: { Cookie: cookieHeader },
+      signal: AbortSignal.timeout(3000),
     });
     if (session.ok) {
       const response = isLogin ? context.redirect("/panel/") : await next();
