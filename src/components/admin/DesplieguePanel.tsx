@@ -1,191 +1,995 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
+  fetchActivities,
+  getConstruction,
+  getDeployment,
   listSites,
   requestConstruction,
   requestDeployment,
+  type ActividadItem,
   type OrdenDespliegue,
   type Sitio,
   type SolicitudConstruccion,
 } from "../../lib/api1";
+import {
+  formatDate,
+  PREVIEW_ACTIVITIES_BLOGDEV,
+  PREVIEW_ACTIVITIES_LANDING,
+  PREVIEW_CONSTRUCTIONS_BLOGDEV,
+  PREVIEW_CONSTRUCTIONS_LANDING,
+  PREVIEW_DEPLOYMENTS_BLOGDEV,
+  PREVIEW_DEPLOYMENTS_LANDING,
+  PREVIEW_SITES,
+} from "./editorial/editorial-shared";
+
+type HistoryFilter = "ALL" | "DEPLOY" | "BUILD";
+type DemoScenario = "SUCCESS" | "IN_PROGRESS" | "FAILED" | "EMPTY";
 
 export function DesplieguePanel() {
   const [sites, setSites] = useState<Sitio[]>([]);
   const [selectedSiteId, setSelectedSiteId] = useState<string>("");
-  const [building, setBuilding] = useState(false);
-  const [deploying, setDeploying] = useState(false);
-  const [constructionResult, setConstructionResult] = useState<SolicitudConstruccion | null>(null);
-  const [deploymentResult, setDeploymentResult] = useState<OrdenDespliegue | null>(null);
-  const [artifactInput, setArtifactInput] = useState<string>("");
+  const [sitesLoading, setSitesLoading] = useState<boolean>(true);
+  const [offlineMode, setOfflineMode] = useState<boolean>(false);
+
+  // Estados de despliegue actual y construcción
+  const [activeConstruction, setActiveConstruction] = useState<SolicitudConstruccion | null>(null);
+  const [activeDeployment, setActiveDeployment] = useState<OrdenDespliegue | null>(null);
+
+  // Historial de actividad
+  const [historyItems, setHistoryItems] = useState<ActividadItem[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
+  const [historyFilter, setHistoryFilter] = useState<HistoryFilter>("ALL");
+
+  // Control de ejecución y confirmación
+  const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
+  const [isExecuting, setIsExecuting] = useState<boolean>(false);
+  const [executionStep, setExecutionStep] = useState<"IDLE" | "BUILDING" | "DEPLOYING" | "COMPLETED" | "FAILED">("IDLE");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Escenario de demostración local
+  const [demoScenario, setDemoScenario] = useState<DemoScenario>("SUCCESS");
+
+  const pollingRef = useRef<NodeJS.Timeout | null>(null);
+
+  const cleanupPolling = () => {
+    if (pollingRef.current) {
+      clearInterval(pollingRef.current);
+      pollingRef.current = null;
+    }
+  };
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const initialSite = params.get("sitio_id");
+    return () => {
+      cleanupPolling();
+    };
+  }, []);
+
+  // 1. Cargar sitios en el montaje inicial
+  useEffect(() => {
+    let active = true;
+    setSitesLoading(true);
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialSiteParam = urlParams.get("sitio_id");
+    if (urlParams.get("modal") === "confirm") {
+      setShowConfirmModal(true);
+    }
 
     listSites()
       .then((res) => {
+        if (!active) return;
         setSites(res.items);
         if (res.items.length > 0) {
-          const matched = res.items.find((s) => s.sitio_id === initialSite);
-          setSelectedSiteId(matched ? matched.sitio_id : res.items[0].sitio_id);
+          const matched = res.items.find((s) => s.sitio_id === initialSiteParam) ?? res.items[0];
+          setSelectedSiteId(matched.sitio_id);
         }
       })
-      .catch((err) => {
-        setErrorMessage(err instanceof ApiError ? err.message : "Error al obtener sitios.");
+      .catch(() => {
+        if (!active) return;
+        setOfflineMode(true);
+        setSites(PREVIEW_SITES);
+        const matched = PREVIEW_SITES.find((s) => s.sitio_id === initialSiteParam) ?? PREVIEW_SITES[0];
+        setSelectedSiteId(matched.sitio_id);
+      })
+      .finally(() => {
+        if (active) setSitesLoading(false);
       });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const currentSite = sites.find((s) => s.sitio_id === selectedSiteId);
+  const currentSite = useMemo(() => sites.find((s) => s.sitio_id === selectedSiteId), [sites, selectedSiteId]);
 
-  const handleBuild = async () => {
-    if (!currentSite) return;
-    setBuilding(true);
+  // 2. Cargar estado y registros de actividad para el sitio seleccionado
+  const loadSiteDeploymentState = async (siteId: string) => {
+    if (!siteId) return;
+    cleanupPolling();
+    setLoadingHistory(true);
     setErrorMessage(null);
-    setConstructionResult(null);
-    try {
-      const res = await requestConstruction(currentSite.sitio_id, currentSite.revision_actual);
-      setConstructionResult(res);
-    } catch (err) {
-      setErrorMessage(err instanceof ApiError ? err.message : "Error al solicitar construcción en API 2.");
-    } finally {
-      setBuilding(false);
-    }
-  };
 
-  const handleDeploy = async () => {
-    if (!currentSite || !artifactInput.trim()) {
-      setErrorMessage("Por favor ingresa un ID de artefacto generado para desplegar.");
+    if (offlineMode) {
+      const isBlogDev = siteId === PREVIEW_SITES[0].sitio_id;
+      if (demoScenario === "SUCCESS") {
+        setActiveConstruction(isBlogDev ? PREVIEW_CONSTRUCTIONS_BLOGDEV[0] : PREVIEW_CONSTRUCTIONS_LANDING[0]);
+        setActiveDeployment(isBlogDev ? PREVIEW_DEPLOYMENTS_BLOGDEV[0] : PREVIEW_DEPLOYMENTS_LANDING[0]);
+        setHistoryItems(isBlogDev ? PREVIEW_ACTIVITIES_BLOGDEV : PREVIEW_ACTIVITIES_LANDING);
+        setExecutionStep("COMPLETED");
+      } else if (demoScenario === "IN_PROGRESS") {
+        setActiveConstruction({
+          solicitud_id: "demo-build-in-progress",
+          sitio_id: siteId,
+          revision_sitio: currentSite?.revision_actual ?? 14,
+          estado: "GENERADA",
+          artefacto_id: "art-demo-ssg-build",
+          checksum_artefacto: "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+          creado_en: new Date(Date.now() - 30000).toISOString(),
+        });
+        setActiveDeployment({
+          orden_id: "demo-order-in-progress",
+          solicitud_id: "demo-build-in-progress",
+          sitio_id: siteId,
+          revision_sitio: currentSite?.revision_actual ?? 14,
+          estado: "EN_PROCESO",
+          despliegue_externo_id: "dpl_vercel_in_progress",
+          creado_en: new Date().toISOString(),
+        });
+        setHistoryItems(isBlogDev ? PREVIEW_ACTIVITIES_BLOGDEV : PREVIEW_ACTIVITIES_LANDING);
+        setExecutionStep("DEPLOYING");
+      } else if (demoScenario === "FAILED") {
+        setActiveConstruction({
+          solicitud_id: "demo-build-failed",
+          sitio_id: siteId,
+          revision_sitio: currentSite?.revision_actual ?? 14,
+          estado: "FALLIDA",
+          ultimo_error: "Error en compilación Astro SSG: no se pudo resolver el módulo de estilos.",
+          creado_en: new Date(Date.now() - 60000).toISOString(),
+        });
+        setActiveDeployment(null);
+        setHistoryItems(isBlogDev ? PREVIEW_ACTIVITIES_BLOGDEV : PREVIEW_ACTIVITIES_LANDING);
+        setExecutionStep("FAILED");
+      } else if (demoScenario === "EMPTY") {
+        setActiveConstruction(null);
+        setActiveDeployment(null);
+        setHistoryItems([]);
+        setExecutionStep("IDLE");
+      }
+      setLoadingHistory(false);
       return;
     }
-    setDeploying(true);
-    setErrorMessage(null);
-    setDeploymentResult(null);
+
     try {
-      const res = await requestDeployment(currentSite.sitio_id, currentSite.revision_actual, artifactInput.trim());
-      setDeploymentResult(res);
-    } catch (err) {
-      setErrorMessage(err instanceof ApiError ? err.message : "Error al solicitar despliegue en Vercel.");
+      const actRes = await fetchActivities({ sitio_id: siteId, modulo: "DESPLIEGUE", limit: 30 });
+      setHistoryItems(actRes.items);
+
+      // Si hay actividad reciente de orden de despliegue, consultar su estado
+      const lastDeployActivity = actRes.items.find((a) => a.tipo_accion === "DESPLIEGUE_SOLICITADO");
+      if (lastDeployActivity?.recurso_id) {
+        try {
+          const deployOrder = await getDeployment(lastDeployActivity.recurso_id);
+          setActiveDeployment(deployOrder);
+          if (deployOrder.solicitud_id) {
+            const construction = await getConstruction(deployOrder.solicitud_id);
+            setActiveConstruction(construction);
+          }
+          if (deployOrder.estado === "PENDIENTE" || deployOrder.estado === "EN_PROCESO") {
+            startPolling(deployOrder.orden_id, deployOrder.solicitud_id);
+          }
+        } catch {
+          // Si no se puede obtener el detalle específico, se conserva la información de actividad
+        }
+      }
+    } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        if (err.status === 401) {
+          setErrorMessage("Sesión expirada. Inicia sesión para supervisar el despliegue.");
+        } else if (err.status === 403) {
+          setErrorMessage("No tienes permisos suficientes para supervisar este sitio.");
+        } else if (err.status === 502 || err.status === 503 || err.status === 504) {
+          setOfflineMode(true);
+          const isBlogDev = siteId === PREVIEW_SITES[0].sitio_id;
+          setActiveConstruction(isBlogDev ? PREVIEW_CONSTRUCTIONS_BLOGDEV[0] : PREVIEW_CONSTRUCTIONS_LANDING[0]);
+          setActiveDeployment(isBlogDev ? PREVIEW_DEPLOYMENTS_BLOGDEV[0] : PREVIEW_DEPLOYMENTS_LANDING[0]);
+          setHistoryItems(isBlogDev ? PREVIEW_ACTIVITIES_BLOGDEV : PREVIEW_ACTIVITIES_LANDING);
+        } else {
+          setErrorMessage(err.message || "Error al consultar el historial de despliegue.");
+        }
+      } else {
+        setOfflineMode(true);
+        const isBlogDev = siteId === PREVIEW_SITES[0].sitio_id;
+        setActiveConstruction(isBlogDev ? PREVIEW_CONSTRUCTIONS_BLOGDEV[0] : PREVIEW_CONSTRUCTIONS_LANDING[0]);
+        setActiveDeployment(isBlogDev ? PREVIEW_DEPLOYMENTS_BLOGDEV[0] : PREVIEW_DEPLOYMENTS_LANDING[0]);
+        setHistoryItems(isBlogDev ? PREVIEW_ACTIVITIES_BLOGDEV : PREVIEW_ACTIVITIES_LANDING);
+      }
     } finally {
-      setDeploying(false);
+      setLoadingHistory(false);
     }
   };
 
+  useEffect(() => {
+    if (selectedSiteId) {
+      loadSiteDeploymentState(selectedSiteId);
+    }
+  }, [selectedSiteId, offlineMode, demoScenario]);
+
+  // 3. Manejo de cambio de sitio
+  const handleSiteChange = (newSiteId: string) => {
+    setSelectedSiteId(newSiteId);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    if (typeof window !== "undefined") {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set("sitio_id", newSiteId);
+        window.history.replaceState({}, "", url.toString());
+      } catch {
+        // Silencioso
+      }
+    }
+  };
+
+  // 4. Polling periódico controlado
+  const startPolling = (ordenId: string, solicitudId?: string) => {
+    cleanupPolling();
+    pollingRef.current = setInterval(async () => {
+      try {
+        const deploy = await getDeployment(ordenId);
+        setActiveDeployment(deploy);
+        if (solicitudId) {
+          const constr = await getConstruction(solicitudId);
+          setActiveConstruction(constr);
+        }
+        if (deploy.estado === "DESPLEGADA" || deploy.estado === "FALLIDA") {
+          cleanupPolling();
+          setIsExecuting(false);
+          setExecutionStep(deploy.estado === "DESPLEGADA" ? "COMPLETED" : "FAILED");
+          if (selectedSiteId) {
+            fetchActivities({ sitio_id: selectedSiteId, modulo: "DESPLIEGUE", limit: 30 }).then((res) => {
+              setHistoryItems(res.items);
+            });
+          }
+        }
+      } catch {
+        cleanupPolling();
+        setIsExecuting(false);
+      }
+    }, 3000);
+  };
+
+  // 5. Iniciar ejecución del despliegue (Confirmado por el usuario)
+  const handleConfirmDeploy = async () => {
+    if (!currentSite) return;
+    setShowConfirmModal(false);
+    setIsExecuting(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setExecutionStep("BUILDING");
+
+    if (offlineMode) {
+      // Simulación local segura sin llamadas a red
+      setTimeout(() => {
+        setExecutionStep("DEPLOYING");
+        setActiveConstruction({
+          solicitud_id: "demo-build-auto",
+          sitio_id: currentSite.sitio_id,
+          revision_sitio: currentSite.revision_actual,
+          estado: "GENERADA",
+          artefacto_id: `art-${currentSite.slug}-v${currentSite.revision_actual}`,
+          checksum_artefacto: "abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
+          creado_en: new Date().toISOString(),
+        });
+
+        setTimeout(() => {
+          setExecutionStep("COMPLETED");
+          setIsExecuting(false);
+          setActiveDeployment({
+            orden_id: "demo-order-auto",
+            solicitud_id: "demo-build-auto",
+            sitio_id: currentSite.sitio_id,
+            revision_sitio: currentSite.revision_actual,
+            estado: "DESPLEGADA",
+            despliegue_externo_id: `dpl_${currentSite.slug}_simulated_ready`,
+            destino_activado: currentSite.url_publica || `https://${currentSite.slug}.vercel.app`,
+            creado_en: new Date().toISOString(),
+          });
+          setSuccessMessage(`Despliegue simulado exitosamente para ${currentSite.nombre} (Revisión ${currentSite.revision_actual}).`);
+        }, 1200);
+      }, 1000);
+      return;
+    }
+
+    try {
+      // Paso 1: Solicitar Construcción SSG en API 2
+      const buildRes = await requestConstruction(currentSite.sitio_id, currentSite.revision_actual);
+      setActiveConstruction(buildRes);
+
+      // Paso 2: Si el backend responde inmediatamente o requiere esperar generación
+      setExecutionStep("DEPLOYING");
+      const deployRes = await requestDeployment(currentSite.sitio_id, buildRes.solicitud_id, currentSite.revision_actual);
+      setActiveDeployment(deployRes);
+
+      if (deployRes.estado === "PENDIENTE" || deployRes.estado === "EN_PROCESO") {
+        startPolling(deployRes.orden_id, buildRes.solicitud_id);
+      } else if (deployRes.estado === "DESPLEGADA") {
+        setExecutionStep("COMPLETED");
+        setIsExecuting(false);
+        setSuccessMessage(`Sitio ${currentSite.nombre} desplegado exitosamente en Vercel.`);
+      } else {
+        setExecutionStep("FAILED");
+        setIsExecuting(false);
+        setErrorMessage(deployRes.ultimo_error || "El despliegue falló durante la publicación.");
+      }
+    } catch (err: unknown) {
+      setIsExecuting(false);
+      setExecutionStep("FAILED");
+      if (err instanceof ApiError) {
+        if (err.status === 409) {
+          setErrorMessage("Ya existe un despliegue en curso o la revisión indicada no está lista para publicar.");
+        } else if (err.status === 401) {
+          setErrorMessage("Sesión expirada. Inicia sesión nuevamente para desplegar.");
+        } else if (err.status === 403) {
+          setErrorMessage("No tienes permisos suficientes para autorizar el despliegue.");
+        } else {
+          setErrorMessage(err.message || "Error al procesar la solicitud de despliegue.");
+        }
+      } else {
+        setErrorMessage("Error de conexión al comunicar con API 1 / API 2.");
+      }
+    }
+  };
+
+  // 6. Filtrado del historial
+  const filteredHistory = useMemo(() => {
+    if (historyFilter === "ALL") return historyItems;
+    if (historyFilter === "DEPLOY") return historyItems.filter((h) => h.tipo_accion === "DESPLIEGUE_SOLICITADO");
+    return historyItems.filter((h) => h.tipo_accion === "CONSTRUCCION_SOLICITADA");
+  }, [historyItems, historyFilter]);
+
+  const deployCount = useMemo(() => historyItems.filter((h) => h.tipo_accion === "DESPLIEGUE_SOLICITADO").length, [historyItems]);
+  const buildCount = useMemo(() => historyItems.filter((h) => h.tipo_accion === "CONSTRUCCION_SOLICITADA").length, [historyItems]);
+
+  const isDeployLocked = currentSite?.despliegue_bloqueado_por != null || isExecuting || activeDeployment?.estado === "PENDIENTE" || activeDeployment?.estado === "EN_PROCESO";
+
   return (
-    <div className="deploy-panel">
-      <header className="deploy-panel__toolbar">
-        <div className="selector-group">
-          <label htmlFor="deploy-site-select">Sitio seleccionado:</label>
-          <select
-            id="deploy-site-select"
-            value={selectedSiteId}
-            onChange={(e) => {
-              setSelectedSiteId(e.target.value);
-              setConstructionResult(null);
-              setDeploymentResult(null);
-              setErrorMessage(null);
+    <div className="despliegue-panel">
+      {/* 1. Banner de demostración local / reposo */}
+      {offlineMode && (
+        <div
+          role="status"
+          style={{
+            background: "#EFF6FF",
+            border: "1px solid #BFDBFE",
+            borderRadius: "var(--radius-control)",
+            padding: "0.85rem 1.25rem",
+            marginBottom: "1rem",
+            color: "#1E40AF",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "0.75rem",
+            fontSize: "0.875rem",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+            <span style={{ fontSize: "1.1rem" }} aria-hidden="true">
+              ℹ️
+            </span>
+            <div>
+              <strong>Modo de demostración local activo.</strong> La instancia backend en AWS EC2 se encuentra en reposo.
+              Los datos mostrados corresponden a registros simulados para supervisión de la interfaz sin mutaciones en producción.
+            </div>
+          </div>
+
+          {/* Selector de escenario para pruebas visuales en modo local */}
+          <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+            <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#1E40AF" }}>Escenario:</span>
+            <button
+              type="button"
+              className={`btn btn--sm ${demoScenario === "SUCCESS" ? "btn--primary" : "btn--subtle"}`}
+              style={{ fontSize: "0.725rem", padding: "0.2rem 0.5rem" }}
+              onClick={() => setDemoScenario("SUCCESS")}
+            >
+              Éxito
+            </button>
+            <button
+              type="button"
+              className={`btn btn--sm ${demoScenario === "IN_PROGRESS" ? "btn--primary" : "btn--subtle"}`}
+              style={{ fontSize: "0.725rem", padding: "0.2rem 0.5rem" }}
+              onClick={() => setDemoScenario("IN_PROGRESS")}
+            >
+              En curso
+            </button>
+            <button
+              type="button"
+              className={`btn btn--sm ${demoScenario === "FAILED" ? "btn--primary" : "btn--subtle"}`}
+              style={{ fontSize: "0.725rem", padding: "0.2rem 0.5rem" }}
+              onClick={() => setDemoScenario("FAILED")}
+            >
+              Fallo
+            </button>
+            <button
+              type="button"
+              className={`btn btn--sm ${demoScenario === "EMPTY" ? "btn--primary" : "btn--subtle"}`}
+              style={{ fontSize: "0.725rem", padding: "0.2rem 0.5rem" }}
+              onClick={() => setDemoScenario("EMPTY")}
+            >
+              Vacío
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 2. Banner de Error */}
+      {errorMessage && (
+        <div
+          role="alert"
+          style={{
+            background: "#FEF2F2",
+            border: "1px solid #FECACA",
+            borderRadius: "var(--radius-control)",
+            padding: "0.85rem 1.25rem",
+            marginBottom: "1rem",
+            color: "#991B1B",
+            fontSize: "0.875rem",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <span>
+            <strong>Aviso de despliegue:</strong> {errorMessage}
+          </span>
+          <button
+            type="button"
+            className="btn btn--subtle btn--sm"
+            onClick={() => setErrorMessage(null)}
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
+
+      {/* 3. Banner de Éxito */}
+      {successMessage && (
+        <div
+          role="status"
+          style={{
+            background: "#F0FDF4",
+            border: "1px solid #BBF7D0",
+            borderRadius: "var(--radius-control)",
+            padding: "0.85rem 1.25rem",
+            marginBottom: "1rem",
+            color: "#166534",
+            fontSize: "0.875rem",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <span>
+            <strong>Resultado:</strong> {successMessage}
+          </span>
+          <button
+            type="button"
+            className="btn btn--subtle btn--sm"
+            onClick={() => setSuccessMessage(null)}
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
+
+      {/* 4. Barra Superior de Control: Selector de Sitio, Detalles y Disparador */}
+      <div className="card-surface" style={{ padding: "1.25rem", marginBottom: "1.25rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
+          {/* Selector de Sitio */}
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+            <div>
+              <label
+                htmlFor="deploy-site-select"
+                style={{
+                  display: "block",
+                  fontSize: "0.75rem",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.05em",
+                  color: "var(--text-muted)",
+                  fontWeight: 700,
+                  marginBottom: "0.25rem",
+                }}
+              >
+                Sitio Seleccionado
+              </label>
+              <select
+                id="deploy-site-select"
+                value={selectedSiteId}
+                onChange={(e) => handleSiteChange(e.target.value)}
+                disabled={sitesLoading || isExecuting}
+                className="pub-select"
+                style={{ fontWeight: 600, minWidth: "240px" }}
+              >
+                {sites.map((s) => (
+                  <option key={s.sitio_id} value={s.sitio_id}>
+                    {s.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {currentSite && (
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", alignSelf: "flex-end", marginBottom: "4px" }}>
+                <span
+                  style={{
+                    padding: "0.3rem 0.65rem",
+                    borderRadius: "999px",
+                    fontSize: "0.75rem",
+                    fontWeight: 700,
+                    background: currentSite.editorial_habilitado ? "#DEF7EC" : "#F3F4F6",
+                    color: currentSite.editorial_habilitado ? "#03543F" : "#4B5563",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "0.35rem",
+                  }}
+                >
+                  <span>{currentSite.editorial_habilitado ? "●" : "○"}</span>
+                  <span>{currentSite.nombre}</span>
+                </span>
+
+                <span
+                  style={{
+                    padding: "0.3rem 0.65rem",
+                    borderRadius: "999px",
+                    fontSize: "0.75rem",
+                    fontWeight: 700,
+                    background: "var(--bg-secondary)",
+                    color: "var(--brand)",
+                    border: "1px solid var(--border-subtle)",
+                  }}
+                >
+                  Rev. {currentSite.revision_actual}
+                </span>
+
+                {currentSite.url_publica && (
+                  <a
+                    href={currentSite.url_publica}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn--subtle btn--sm"
+                    style={{ fontSize: "0.75rem", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+                  >
+                    <span>Ver en producción</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Botón Principal: Ejecutar despliegue con Confirmación */}
+          <div>
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => setShowConfirmModal(true)}
+              disabled={isDeployLocked || !currentSite}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.5rem",
+                padding: "0.55rem 1.15rem",
+                fontSize: "0.9rem",
+              }}
+            >
+              <span>{isDeployLocked ? "↻" : "🚀"}</span>
+              <span>{isDeployLocked ? "Despliegue en curso..." : "Ejecutar despliegue"}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 5. Estado Actual del Pipeline (Separación Clara Astro SSG vs Vercel) */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "1.25rem", marginBottom: "1.25rem" }}>
+        {/* FASE 1: GENERACIÓN ESTÁTICA ASTRO SSG */}
+        <div className="card-surface" style={{ padding: "1.25rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
+            <span style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--brand)", fontWeight: 700 }}>
+              Fase 1 • Compilación Astro SSG (API 2)
+            </span>
+            <span
+              style={{
+                fontSize: "0.75rem",
+                padding: "0.2rem 0.55rem",
+                borderRadius: "999px",
+                fontWeight: 700,
+                background:
+                  activeConstruction?.estado === "GENERADA"
+                    ? "#DEF7EC"
+                    : activeConstruction?.estado === "FALLIDA"
+                    ? "#FDE8E8"
+                    : activeConstruction?.estado === "EN_PROCESO" || executionStep === "BUILDING"
+                    ? "#FEF08A"
+                    : "var(--bg-secondary)",
+                color:
+                  activeConstruction?.estado === "GENERADA"
+                    ? "#03543F"
+                    : activeConstruction?.estado === "FALLIDA"
+                    ? "#9B1C1C"
+                    : activeConstruction?.estado === "EN_PROCESO" || executionStep === "BUILDING"
+                    ? "#713F12"
+                    : "var(--text-muted)",
+              }}
+            >
+              {executionStep === "BUILDING" ? "COMPILANDO" : activeConstruction?.estado || "SIN SOLICITUD"}
+            </span>
+          </div>
+
+          <h3 style={{ margin: "0 0 0.5rem", fontSize: "1.15rem", fontFamily: "var(--font-serif)", color: "var(--text-primary)" }}>
+            Generación del Artefacto
+          </h3>
+          <p style={{ margin: "0 0 1rem", fontSize: "0.825rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
+            API 2 compila el contenido editorial mediante Astro SSG para producir un artefacto estático inmutable con checksum SHA-256.
+          </p>
+
+          <div style={{ background: "var(--bg-secondary)", borderRadius: "var(--radius-control)", padding: "0.85rem", fontSize: "0.8rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+            <div>
+              <span style={{ color: "var(--text-muted)" }}>ID Solicitud: </span>
+              <code>{activeConstruction?.solicitud_id || "—"}</code>
+            </div>
+            <div>
+              <span style={{ color: "var(--text-muted)" }}>Artefacto ID: </span>
+              <code>{activeConstruction?.artefacto_id || "—"}</code>
+            </div>
+            {activeConstruction?.checksum_artefacto && (
+              <div>
+                <span style={{ color: "var(--text-muted)" }}>Checksum: </span>
+                <code title={activeConstruction.checksum_artefacto}>
+                  {activeConstruction.checksum_artefacto.slice(0, 16)}...
+                </code>
+              </div>
+            )}
+            {activeConstruction?.ultimo_error && (
+              <div style={{ color: "#DC2626", marginTop: "0.25rem" }}>
+                <strong>Error: </strong> {activeConstruction.ultimo_error}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* FASE 2: ENTREGA Y PUBLICACIÓN EN VERCEL */}
+        <div className="card-surface" style={{ padding: "1.25rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
+            <span style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "#0369A1", fontWeight: 700 }}>
+              Fase 2 • Publicación en Vercel
+            </span>
+            <span
+              style={{
+                fontSize: "0.75rem",
+                padding: "0.2rem 0.55rem",
+                borderRadius: "999px",
+                fontWeight: 700,
+                background:
+                  activeDeployment?.estado === "DESPLEGADA"
+                    ? "#DEF7EC"
+                    : activeDeployment?.estado === "FALLIDA"
+                    ? "#FDE8E8"
+                    : activeDeployment?.estado === "EN_PROCESO" || executionStep === "DEPLOYING"
+                    ? "#FEF08A"
+                    : "var(--bg-secondary)",
+                color:
+                  activeDeployment?.estado === "DESPLEGADA"
+                    ? "#03543F"
+                    : activeDeployment?.estado === "FALLIDA"
+                    ? "#9B1C1C"
+                    : activeDeployment?.estado === "EN_PROCESO" || executionStep === "DEPLOYING"
+                    ? "#713F12"
+                    : "var(--text-muted)",
+              }}
+            >
+              {executionStep === "DEPLOYING" ? "DESPLEGANDO" : activeDeployment?.estado || "SIN ORDEN"}
+            </span>
+          </div>
+
+          <h3 style={{ margin: "0 0 0.5rem", fontSize: "1.15rem", fontFamily: "var(--font-serif)", color: "var(--text-primary)" }}>
+            Despliegue a Producción
+          </h3>
+          <p style={{ margin: "0 0 1rem", fontSize: "0.825rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
+            Promueve el artefacto validado hacia el entorno de Vercel y activa el tráfico hacia el dominio oficial.
+          </p>
+
+          <div style={{ background: "var(--bg-secondary)", borderRadius: "var(--radius-control)", padding: "0.85rem", fontSize: "0.8rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+            <div>
+              <span style={{ color: "var(--text-muted)" }}>ID Orden: </span>
+              <code>{activeDeployment?.orden_id || "—"}</code>
+            </div>
+            <div>
+              <span style={{ color: "var(--text-muted)" }}>ID Vercel: </span>
+              <code>{activeDeployment?.despliegue_externo_id || "—"}</code>
+            </div>
+            <div>
+              <span style={{ color: "var(--text-muted)" }}>URL Destino: </span>
+              {activeDeployment?.destino_activado || currentSite?.url_publica ? (
+                <a
+                  href={activeDeployment?.destino_activado || currentSite?.url_publica || "#"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: "var(--brand)", fontWeight: 600, textDecoration: "none" }}
+                >
+                  {activeDeployment?.destino_activado || currentSite?.url_publica} ↗
+                </a>
+              ) : (
+                <span>—</span>
+              )}
+            </div>
+            {activeDeployment?.ultimo_error && (
+              <div style={{ color: "#DC2626", marginTop: "0.25rem" }}>
+                <strong>Error: </strong> {activeDeployment.ultimo_error}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 6. Tabla de Historial de Despliegues */}
+      <div className="card-surface" style={{ padding: "1.25rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.75rem" }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "var(--text-primary)" }}>
+              Historial de Despliegues
+            </h3>
+            <p style={{ margin: "0.2rem 0 0", fontSize: "0.8rem", color: "var(--text-muted)" }}>
+              Registro cronológico de compilaciones estáticas y entregas a producción para {currentSite?.nombre}.
+            </p>
+          </div>
+
+          <div style={{ display: "flex", gap: "0.4rem" }}>
+            <button
+              type="button"
+              className={`btn btn--sm ${historyFilter === "ALL" ? "btn--primary" : "btn--outline"}`}
+              onClick={() => setHistoryFilter("ALL")}
+            >
+              Todos ({historyItems.length})
+            </button>
+            <button
+              type="button"
+              className={`btn btn--sm ${historyFilter === "DEPLOY" ? "btn--primary" : "btn--outline"}`}
+              onClick={() => setHistoryFilter("DEPLOY")}
+            >
+              Solo Despliegues ({deployCount})
+            </button>
+            <button
+              type="button"
+              className={`btn btn--sm ${historyFilter === "BUILD" ? "btn--primary" : "btn--outline"}`}
+              onClick={() => setHistoryFilter("BUILD")}
+            >
+              Solo Compilaciones ({buildCount})
+            </button>
+          </div>
+        </div>
+
+        {loadingHistory ? (
+          <div style={{ padding: "3rem 1.5rem", textAlign: "center", color: "var(--text-muted)" }}>
+            <div className="pub-spinner" style={{ margin: "0 auto 0.5rem" }} />
+            <p style={{ fontSize: "0.85rem" }}>Consultando registros de despliegue en API 1...</p>
+          </div>
+        ) : filteredHistory.length === 0 ? (
+          <div style={{ padding: "3rem 1.5rem", textAlign: "center", color: "var(--text-muted)" }}>
+            <p style={{ fontSize: "1rem", fontWeight: 600, color: "var(--text-primary)", margin: "0 0 0.5rem" }}>
+              Sin registros en el historial
+            </p>
+            <p style={{ fontSize: "0.85rem", maxWidth: "26rem", margin: "0 auto 1rem", lineHeight: 1.5 }}>
+              No se han registrado ejecuciones de despliegue ni compilación para este sitio. Utiliza el botón superior para ejecutar un nuevo despliegue.
+            </p>
+          </div>
+        ) : (
+          <div className="table-responsive" style={{ overflowX: "auto" }}>
+            <table className="deploy-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+              <thead>
+                <tr style={{ borderBottom: "1px solid var(--border)", background: "var(--bg-secondary)" }}>
+                  <th style={{ padding: "0.6rem 0.85rem", textAlign: "left", fontWeight: 700, fontSize: "0.725rem", color: "var(--text-muted)", textTransform: "uppercase" }}>Fecha</th>
+                  <th style={{ padding: "0.6rem 0.85rem", textAlign: "left", fontWeight: 700, fontSize: "0.725rem", color: "var(--text-muted)", textTransform: "uppercase" }}>Tipo</th>
+                  <th style={{ padding: "0.6rem 0.85rem", textAlign: "left", fontWeight: 700, fontSize: "0.725rem", color: "var(--text-muted)", textTransform: "uppercase" }}>Revisión</th>
+                  <th style={{ padding: "0.6rem 0.85rem", textAlign: "left", fontWeight: 700, fontSize: "0.725rem", color: "var(--text-muted)", textTransform: "uppercase" }}>Usuario</th>
+                  <th style={{ padding: "0.6rem 0.85rem", textAlign: "left", fontWeight: 700, fontSize: "0.725rem", color: "var(--text-muted)", textTransform: "uppercase" }}>Identificador</th>
+                  <th style={{ padding: "0.6rem 0.85rem", textAlign: "left", fontWeight: 700, fontSize: "0.725rem", color: "var(--text-muted)", textTransform: "uppercase" }}>Estado</th>
+                  <th style={{ padding: "0.6rem 0.85rem", textAlign: "right", fontWeight: 700, fontSize: "0.725rem", color: "var(--text-muted)", textTransform: "uppercase" }}>Enlace</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredHistory.map((item) => {
+                  const isDeploy = item.tipo_accion === "DESPLIEGUE_SOLICITADO";
+                  const revision = item.metadatos?.revision_sitio != null ? String(item.metadatos.revision_sitio) : "—";
+                  const estado = String(item.metadatos?.estado || item.estado_resultado || "DESCONOCIDO");
+
+                  return (
+                    <tr key={item.actividad_id} style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                      <td style={{ padding: "0.65rem 0.85rem", whiteSpace: "nowrap" }}>
+                        {formatDate(item.creado_en)}
+                      </td>
+                      <td style={{ padding: "0.65rem 0.85rem" }}>
+                        <span
+                          style={{
+                            padding: "0.2rem 0.5rem",
+                            borderRadius: "4px",
+                            fontSize: "0.7rem",
+                            fontWeight: 700,
+                            background: isDeploy ? "#E0F2FE" : "#F3E8FF",
+                            color: isDeploy ? "#0369A1" : "#6B21A8",
+                          }}
+                        >
+                          {isDeploy ? "Despliegue Vercel" : "Compilación SSG"}
+                        </span>
+                      </td>
+                      <td style={{ padding: "0.65rem 0.85rem", fontWeight: 600 }}>
+                        Rev. {revision}
+                      </td>
+                      <td style={{ padding: "0.65rem 0.85rem", color: "var(--text-secondary)" }}>
+                        {item.usuario_email || "Sistema"}
+                      </td>
+                      <td style={{ padding: "0.65rem 0.85rem" }}>
+                        <code style={{ fontSize: "0.75rem" }}>
+                          {item.recurso_id ? item.recurso_id.slice(0, 18) : "—"}
+                        </code>
+                      </td>
+                      <td style={{ padding: "0.65rem 0.85rem" }}>
+                        <span
+                          style={{
+                            padding: "0.2rem 0.5rem",
+                            borderRadius: "4px",
+                            fontSize: "0.7rem",
+                            fontWeight: 700,
+                            background:
+                              estado === "DESPLEGADA" || estado === "GENERADA" || estado === "EXITO"
+                                ? "#DEF7EC"
+                                : estado === "FALLIDA" || estado === "ERROR"
+                                ? "#FDE8E8"
+                                : "#FEF08A",
+                            color:
+                              estado === "DESPLEGADA" || estado === "GENERADA" || estado === "EXITO"
+                                ? "#03543F"
+                                : estado === "FALLIDA" || estado === "ERROR"
+                                ? "#9B1C1C"
+                                : "#713F12",
+                          }}
+                        >
+                          {estado}
+                        </span>
+                      </td>
+                      <td style={{ padding: "0.65rem 0.85rem", textAlign: "right" }}>
+                        {isDeploy && currentSite?.url_publica ? (
+                          <a
+                            href={currentSite.url_publica}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ color: "var(--brand)", fontWeight: 600, textDecoration: "none" }}
+                          >
+                            Visitar ↗
+                          </a>
+                        ) : (
+                          <span style={{ color: "var(--text-muted)" }}>—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* 7. Modal de Confirmación Explícita */}
+      {showConfirmModal && currentSite && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-modal-title"
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: "rgba(0, 0, 0, 0.45)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+            padding: "1rem",
+          }}
+        >
+          <div
+            className="card-surface"
+            style={{
+              maxWidth: "500px",
+              width: "100%",
+              padding: "1.75rem",
+              borderRadius: "var(--radius-card)",
+              boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)",
             }}
           >
-            {sites.map((s) => (
-              <option key={s.sitio_id} value={s.sitio_id}>
-                {s.nombre} (/{s.slug})
-              </option>
-            ))}
-          </select>
-        </div>
-      </header>
-
-      {errorMessage && (
-        <div className="alert alert--error" role="alert">
-          <p><strong>Aviso:</strong> {errorMessage}</p>
-        </div>
-      )}
-
-      {currentSite && (
-        <div className="deploy-grid">
-          {/* Step 1: SSG Build */}
-          <div className="deploy-card">
-            <span className="card-step">Paso 1: Generador SSG (API 2)</span>
-            <h3>Construcción Estática</h3>
-            <p>
-              Genera los archivos HTML/CSS estáticos correspondientes a la revisión actual (<code>Rev. {currentSite.revision_actual}</code>).
-            </p>
-            <button
-              className="btn btn--primary"
-              onClick={handleBuild}
-              disabled={building}
+            <h2
+              id="confirm-modal-title"
+              style={{
+                margin: "0 0 0.75rem",
+                fontSize: "1.45rem",
+                fontFamily: "var(--font-serif)",
+                color: "var(--text-primary)",
+              }}
             >
-              {building ? "Encolando en API 2..." : "Iniciar Construcción SSG"}
-            </button>
+              Confirmar Despliegue de Producción
+            </h2>
 
-            {constructionResult && (
-              <div className="result-box result-box--success">
-                <p><strong>Solicitud de construcción encolada:</strong></p>
-                <p>ID: <code>{constructionResult.solicitud_id}</code></p>
-                <p>Estado: <strong>{constructionResult.estado}</strong></p>
-              </div>
-            )}
-          </div>
-
-          {/* Step 2: Deployment to Vercel */}
-          <div className="deploy-card">
-            <span className="card-step">Paso 2: Alojamiento (Vercel)</span>
-            <h3>Despliegue a Producción</h3>
-            <p>
-              Promueve un artefacto generado por API 2 al entorno de producción en Vercel para el sitio {currentSite.nombre}.
+            <p style={{ margin: "0 0 1.25rem", fontSize: "0.885rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
+              ¿Estás seguro de que deseas iniciar el despliegue del sitio <strong>{currentSite.nombre}</strong>?
             </p>
-            <div className="input-group">
-              <label htmlFor="artifact-id">ID de Artefacto:</label>
-              <input
-                id="artifact-id"
-                type="text"
-                placeholder="UUID del artefacto generado"
-                value={artifactInput}
-                onChange={(e) => setArtifactInput(e.target.value)}
-              />
+
+            <div
+              style={{
+                background: "var(--bg-secondary)",
+                padding: "0.85rem 1rem",
+                borderRadius: "var(--radius-control)",
+                marginBottom: "1.25rem",
+                fontSize: "0.825rem",
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.4rem",
+              }}
+            >
+              <div>
+                <span style={{ color: "var(--text-muted)" }}>Sitio destino: </span>
+                <strong>{currentSite.nombre}</strong> (<code>/{currentSite.slug}</code>)
+              </div>
+              <div>
+                <span style={{ color: "var(--text-muted)" }}>Revisión pública vigente: </span>
+                <strong>Rev. {currentSite.revision_actual}</strong>
+              </div>
+              {currentSite.url_publica && (
+                <div>
+                  <span style={{ color: "var(--text-muted)" }}>URL pública en Vercel: </span>
+                  <code>{currentSite.url_publica}</code>
+                </div>
+              )}
             </div>
-            <button
-              className="btn btn--secondary"
-              onClick={handleDeploy}
-              disabled={deploying || !artifactInput.trim()}
-            >
-              {deploying ? "Enviando a Vercel..." : "Desplegar Artefacto"}
-            </button>
 
-            {deploymentResult && (
-              <div className="result-box result-box--success">
-                <p><strong>Orden de despliegue creada:</strong></p>
-                <p>ID: <code>{deploymentResult.orden_id}</code></p>
-                <p>Estado: <strong>{deploymentResult.estado}</strong></p>
-              </div>
-            )}
+            <div
+              style={{
+                background: "#FFFBEB",
+                border: "1px solid #FDE68A",
+                padding: "0.75rem",
+                borderRadius: "var(--radius-control)",
+                fontSize: "0.8rem",
+                color: "#92400E",
+                marginBottom: "1.5rem",
+                lineHeight: 1.45,
+              }}
+            >
+              <strong>Flujo de entrega:</strong> Se iniciará la compilación estática (Astro SSG en API 2) y posteriormente se publicará el artefacto en Vercel. Este proceso no puede cancelarse una vez comenzado.
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem" }}>
+              <button
+                type="button"
+                className="btn btn--subtle"
+                onClick={() => setShowConfirmModal(false)}
+                disabled={isExecuting}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={handleConfirmDeploy}
+                disabled={isExecuting}
+              >
+                Confirmar y ejecutar
+              </button>
+            </div>
           </div>
         </div>
       )}
-
-      <style>{`
-        .deploy-panel { margin-top: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
-        .deploy-panel__toolbar { background: var(--paper); padding: 1.25rem 1.75rem; border: 1px solid var(--line); border-radius: var(--radius); }
-        .selector-group { display: flex; align-items: center; gap: 0.75rem; font-weight: 600; font-size: 0.9rem; }
-        .selector-group select { padding: 0.5rem 0.85rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--canvas); color: var(--ink); font-weight: 500; }
-        .deploy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1.5rem; }
-        .deploy-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.75rem; display: flex; flex-direction: column; gap: 1rem; }
-        .card-step { font-size: 0.72rem; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rose-deep); }
-        .deploy-card h3 { margin: 0; font-family: Georgia, serif; font-size: 1.5rem; font-weight: 500; }
-        .deploy-card p { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
-        .input-group { display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.88rem; font-weight: 600; }
-        .input-group input { padding: 0.6rem 0.85rem; border: 1px solid var(--line); border-radius: 0.5rem; font-family: monospace; font-size: 0.85rem; }
-        .btn { display: inline-flex; align-items: center; justify-content: center; padding: 0.65rem 1.25rem; border-radius: 0.6rem; font-size: 0.9rem; font-weight: 700; cursor: pointer; transition: all 0.18s ease; margin-top: auto; }
-        .btn--primary { background: var(--rose-deep); color: #fff; border: 1px solid transparent; }
-        .btn--secondary { background: var(--ink); color: #fff; border: 1px solid transparent; }
-        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-        .result-box { padding: 1rem; border-radius: 0.5rem; font-size: 0.85rem; margin-top: 0.5rem; }
-        .result-box--success { background: #edf7ee; border: 1px solid #c2e2c6; color: #23552a; }
-        .result-box p { margin: 0.2rem 0; color: inherit; }
-        .result-box code { background: #d7edd8; padding: 0.1rem 0.3rem; border-radius: 0.3rem; }
-        .alert { padding: 1.25rem 1.5rem; border-radius: var(--radius); }
-        .alert--error { background: #fdf2f2; border: 1px solid #f8b4b4; color: #9b3434; }
-      `}</style>
     </div>
   );
 }

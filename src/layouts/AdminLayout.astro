@@ -2,7 +2,153 @@
 import "../styles/globals.css";
 import { Sidebar } from "../components/admin/Sidebar";
 import "../components/admin/Sidebar.css";
-const { title = "Panel | BlogDev" } = Astro.props;
+
+interface Props {
+  title?: string;
+  sectionName?: string;
+}
+
+const { title = "Panel | CMS BlogDev", sectionName } = Astro.props;
 const currentPath = Astro.url.pathname;
+const isDev = import.meta.env.DEV;
+const isPreviewMode = isDev && (Astro.url.searchParams.get("preview") === "true" || (Astro.request.headers.get("cookie") ?? "").includes("cms_preview_mode=true"));
+
+const deriveSection = (path: string): string => {
+  if (path === "/panel" || path === "/panel/") return "Inicio";
+  if (path.includes("/sitios")) return "Sitios";
+  if (path.includes("/publicaciones")) return "Publicaciones";
+  if (path.includes("/borradores")) return "Borradores";
+  if (path.includes("/categorias")) return "Categorías";
+  if (path.includes("/plantilla")) return "Plantilla";
+  if (path.includes("/previsualizacion")) return "Previsualización";
+  if (path.includes("/metricas")) return "Métricas";
+  if (path.includes("/despliegue")) return "Despliegue";
+  return "Panel";
+};
+
+const activeSection = sectionName ?? deriveSection(currentPath);
 ---
-<!doctype html><html lang="es"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width" /><title>{title}</title></head><body><div class="admin-shell"><Sidebar client:load currentPath={currentPath} /><div class="admin-content"><header class="topbar"><div><p class="topbar__eyebrow">CMS BlogDev</p><p class="topbar__title">Espacio editorial</p></div><p class="topbar__status">Estructura local preparada</p></header><main class="admin-main"><slot /></main></div></div></body></html>
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    {isPreviewMode && (
+      <aside class="dev-preview-banner" role="status" aria-label="Aviso de previsualización">
+        <div class="dev-preview-banner__inner">
+          <span class="dev-preview-banner__tag">Vista Previa Local</span>
+          <span class="dev-preview-banner__text">
+            Diseño definitivo de CMS BlogDev en modo previsualización (AWS EC2 en reposo • Sin mutación de datos).
+          </span>
+          <a href="/login/" class="dev-preview-banner__exit" onclick="document.cookie='cms_preview_mode=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';">
+            Salir de vista previa
+          </a>
+        </div>
+      </aside>
+    )}
+
+    <div class="admin-shell">
+      <Sidebar client:load currentPath={currentPath} />
+
+      <div class="admin-content">
+        <header class="topbar">
+          <div class="topbar__left">
+            <nav class="topbar__breadcrumb" aria-label="Ruta de navegación">
+              <span class="topbar__breadcrumb-root">Panel administrativo</span>
+              <span class="topbar__breadcrumb-sep" aria-hidden="true">/</span>
+              <span class="topbar__breadcrumb-current">{activeSection}</span>
+            </nav>
+          </div>
+
+          <div class="topbar__right">
+            <div class="topbar__search">
+              <span class="topbar__search-icon" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+              </span>
+              <input
+                type="search"
+                class="topbar__search-input"
+                placeholder="Buscar contenido, publicaciones..."
+                aria-label="Buscar en el panel"
+              />
+            </div>
+
+            <div class="topbar__status-badge" title="Estado de conectividad con AWS EC2">
+              <span class="topbar__status-dot" aria-hidden="true"></span>
+              <span>Servidor en reposo</span>
+            </div>
+
+            <div class="topbar__avatar" title="Sesión activa: Administradora" aria-label="Avatar de usuario">
+              <span>IM</span>
+            </div>
+          </div>
+        </header>
+
+        <main class="admin-main">
+          <slot />
+        </main>
+      </div>
+    </div>
+  </body>
+</html>
+
+<style>
+  .dev-preview-banner {
+    background: #4A234C;
+    color: #FFFFFF;
+    padding: 0.45rem 1.25rem;
+    font-size: 0.8125rem;
+    border-bottom: 1px solid #3C1C3E;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  .dev-preview-banner__inner {
+    max-width: 90rem;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .dev-preview-banner__tag {
+    background: rgba(255, 255, 255, 0.18);
+    padding: 0.15rem 0.5rem;
+    border-radius: var(--radius-badge);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .dev-preview-banner__text {
+    color: rgba(255, 255, 255, 0.9);
+    flex: 1;
+    min-width: 15rem;
+  }
+
+  .dev-preview-banner__exit {
+    color: #FFFFFF;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: underline;
+    opacity: 0.85;
+    transition: opacity 0.15s ease;
+  }
+
+  .dev-preview-banner__exit:hover {
+    opacity: 1;
+  }
+</style>

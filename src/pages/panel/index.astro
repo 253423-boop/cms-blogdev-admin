@@ -1,8 +1,19 @@
 ---
 import AdminLayout from "../../layouts/AdminLayout.astro";
-import Card from "../../components/ui/Card.astro";
-import EmptyState from "../../components/ui/EmptyState.astro";
-import StatusBadge from "../../components/ui/StatusBadge.astro";
+import { DashboardView } from "../../components/admin/DashboardView";
+
+// Obtener fecha actual formateada en español
+const now = new Date();
+const rawDate = now.toLocaleDateString("es-ES", {
+  weekday: "long",
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+});
+// Capitalizar primera letra (ej. "Lunes, 16 de noviembre de 2026")
+const formattedDate = rawDate.charAt(0).toUpperCase() + rawDate.slice(1);
 ---
-<AdminLayout title="Inicio | CMS BlogDev"><section class="page-heading"><div><p class="section-label">Inicio</p><h1>El espacio de trabajo editorial.</h1><p>Navega la estructura del CMS y prepara tus flujos de contenido, publicación y análisis.</p></div><StatusBadge tone="ready">Panel preparado</StatusBadge></section><div class="dashboard-grid"><Card eyebrow="Siguiente etapa" title="Conectar acceso"><p>El panel no consulta ni modifica datos hasta integrar la sesión HttpOnly y la protección CSRF de API 1.</p></Card><Card eyebrow="Navegación" title="Ocho áreas listas"><p>Las vistas están organizadas para el flujo editorial existente, sin mostrar datos de ejemplo.</p></Card><EmptyState title="Sin actividad para mostrar" detail="Las métricas y operaciones aparecerán aquí cuando las consultas reales estén conectadas." /><Card eyebrow="Diseño" title="Lectura antes que ruido"><p>La interfaz prioriza tipografía, jerarquía y estados claros sobre paneles saturados.</p></Card></div></AdminLayout>
-<style>p { color: var(--muted); line-height: 1.65; }</style>
+
+<AdminLayout title="Inicio | CMS BlogDev" sectionName="Inicio">
+  <DashboardView client:load initialDateString={formattedDate} />
+</AdminLayout>

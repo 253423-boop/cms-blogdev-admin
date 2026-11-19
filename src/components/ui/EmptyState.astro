@@ -1,15 +1,45 @@
 ---
-interface Props { title: string; detail: string; }
+interface Props {
+  title: string;
+  detail: string;
+}
 const { title, detail } = Astro.props;
 ---
 <div class="empty-state">
-  <span aria-hidden="true">◇</span>
-  <div><h2>{title}</h2><p>{detail}</p></div>
+  <span class="empty-state__icon" aria-hidden="true">◇</span>
+  <div class="empty-state__content">
+    <h3>{title}</h3>
+    <p>{detail}</p>
+  </div>
 </div>
 
 <style>
-  .empty-state { display: flex; gap: 1rem; align-items: flex-start; padding: 1.25rem; border: 1px dashed #cfc1bb; border-radius: .9rem; color: var(--muted); }
-  span { color: var(--rose); font-size: 1.35rem; line-height: 1; }
-  h2 { margin: 0; color: var(--ink); font-size: .95rem; }
-  p { margin: .35rem 0 0; font-size: .88rem; line-height: 1.55; }
+  .empty-state {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    padding: 1.5rem;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-card);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+  }
+  .empty-state__icon {
+    color: var(--brand-accent);
+    font-size: 1.25rem;
+    line-height: 1;
+    margin-top: 0.15rem;
+  }
+  .empty-state__content h3 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+  .empty-state__content p {
+    margin: 0.35rem 0 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+  }
 </style>

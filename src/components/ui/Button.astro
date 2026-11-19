@@ -1,14 +1,50 @@
 ---
-interface Props { href?: string; variant?: "primary" | "quiet" | "outline"; type?: "button" | "submit"; }
+interface Props {
+  href?: string;
+  variant?: "primary" | "quiet" | "outline";
+  type?: "button" | "submit";
+}
 const { href, variant = "primary", type = "button" } = Astro.props;
 const className = `button button--${variant}`;
 ---
 {href ? <a class={className} href={href}><slot /></a> : <button class={className} type={type}><slot /></button>}
 
 <style>
-  .button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .65rem 1rem; border: 1px solid transparent; border-radius: .7rem; font-size: .88rem; font-weight: 700; text-decoration: none; cursor: pointer; transition: background .18s ease, border-color .18s ease, transform .18s ease; }
-  .button:hover { transform: translateY(-1px); }
-  .button--primary { background: var(--rose-deep); color: white; }
-  .button--quiet { background: transparent; color: var(--ink); }
-  .button--outline { border-color: var(--line); background: var(--paper); color: var(--ink); }
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5rem;
+    padding: 0.55rem 1.15rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .button--primary {
+    background: var(--brand);
+    color: var(--text-on-brand);
+  }
+  .button--primary:hover {
+    background: var(--brand-hover);
+  }
+  .button--quiet {
+    background: transparent;
+    color: var(--text-primary);
+  }
+  .button--quiet:hover {
+    background: var(--bg-secondary);
+  }
+  .button--outline {
+    border-color: var(--border);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+  }
+  .button--outline:hover {
+    background: var(--bg-secondary);
+    border-color: #D6D2DB;
+  }
 </style>

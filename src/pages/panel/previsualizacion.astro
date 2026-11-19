@@ -1,0 +1,16 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { PrevisualizacionManager } from "../../components/admin/PrevisualizacionManager";
+---
+
+<AdminLayout title="Previsualización | CMS BlogDev" sectionName="Previsualización">
+  <section class="page-heading">
+    <div>
+      <p class="section-label">Renderizado Privado y Seguro</p>
+      <h1>Previsualización</h1>
+      <p>Renderizado en tiempo real de publicaciones y borradores con los tokens oficiales de la Plantilla Estándar.</p>
+    </div>
+  </section>
+
+  <PrevisualizacionManager client:load />
+</AdminLayout>

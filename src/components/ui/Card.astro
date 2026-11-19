@@ -1,15 +1,38 @@
 ---
-interface Props { title?: string; eyebrow?: string; }
+interface Props {
+  title?: string;
+  eyebrow?: string;
+}
 const { title, eyebrow } = Astro.props;
 ---
-<section class="card">
+<section class="card card-surface">
   {eyebrow && <p class="eyebrow">{eyebrow}</p>}
   {title && <h2>{title}</h2>}
   <slot />
 </section>
 
 <style>
-  .card { padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); box-shadow: 0 1rem 3rem rgb(66 45 45 / .035); }
-  .eyebrow { margin: 0; color: var(--rose-deep); font-size: .7rem; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
-  h2 { margin: .7rem 0 0; font-family: Georgia, serif; font-size: 1.55rem; font-weight: 500; letter-spacing: -.03em; }
+  .card {
+    padding: clamp(1.25rem, 3vw, 1.75rem);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-subtle);
+  }
+  .eyebrow {
+    margin: 0;
+    color: var(--brand);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  h2 {
+    margin: 0.4rem 0 0;
+    font-family: var(--font-serif);
+    font-size: 1.5rem;
+    font-weight: 400;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+  }
 </style>

@@ -1,0 +1,536 @@
+import type {
+  ActividadItem,
+  Categoria,
+  DailyMetric,
+  OrdenDespliegue,
+  Plantilla,
+  Publicacion,
+  Sitio,
+  SolicitudConstruccion,
+} from "../../../lib/api1";
+
+// Mock data para previsualización local cuando el backend (AWS EC2) esté en reposo
+export const PREVIEW_STANDARD_TEMPLATE: Plantilla = {
+  plantilla_id: "00000000-0000-0000-0000-000000000000",
+  nombre: "Estándar",
+  estructura: {
+    secciones: ["titulo", "contenido"],
+    tema: {
+      color_principal: "#4A234C",
+      ancho_contenido_px: 760,
+    },
+  },
+  revision_plantilla: 3,
+};
+
+export const PREVIEW_SITES: Sitio[] = [
+  {
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    nombre: "BlogDev",
+    slug: "blogdev",
+    url_publica: "https://blogdev-staging.vercel.app",
+    descripcion: "Bitácora técnica de ingeniería de software, arquitectura y computación en la nube.",
+    editorial_habilitado: true,
+    revision_actual: 14,
+  },
+  {
+    sitio_id: "e4c18495-e224-4c7f-a135-6e9f03c88b02",
+    nombre: "Landing Profesional",
+    slug: "landing",
+    url_publica: "https://ivannadev.vercel.app",
+    descripcion: "Portafolio profesional y carta de presentación de ingeniería.",
+    editorial_habilitado: false,
+    revision_actual: 3,
+  },
+];
+
+export const PREVIEW_CATEGORIES: Categoria[] = [
+  {
+    categoria_id: "c1111111-1111-1111-1111-111111111111",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    nombre: "Astro & Frontend",
+    slug: "astro-frontend",
+    descripcion: "Desarrollo moderno con islas de arquitectura y componentes estáticos.",
+    revision_categoria: 2,
+  },
+  {
+    categoria_id: "c2222222-2222-2222-2222-222222222222",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    nombre: "Arquitectura Cloud",
+    slug: "arquitectura-cloud",
+    descripcion: "Despliegues distribuidos, contenedores Docker y servicios AWS.",
+    revision_categoria: 1,
+  },
+  {
+    categoria_id: "c3333333-3333-3333-3333-333333333333",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    nombre: "Seguridad & APIs",
+    slug: "seguridad-apis",
+    descripcion: "Patrones de autenticación segura, CSRF y mitigación de vulnerabilidades.",
+    revision_categoria: 1,
+  },
+];
+
+export const PREVIEW_PUBLICATIONS: Publicacion[] = [
+  {
+    publicacion_id: "p1111111-0001-4000-8000-000000000001",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    titulo: "Optimizando la Compilación Estática con Astro SSG y Docker",
+    slug: "optimizando-compilacion-estatica-astro-docker",
+    contenido:
+      "<h2>Generación ultrarrápida de artefactos</h2><p>El uso de <strong>Astro SSG</strong> desacoplado de las APIs de gestión editorial garantiza tiempos de carga inferiores a 200ms en el borde global de Vercel.</p><h3>Aislamiento en contenedores</h3><p>API 2 ejecuta los builds dentro de contenedores efímeros con node20, asegurando reproducibilidad absoluta.</p>",
+    estado: "PUBLICADA",
+    categoria_id: "c1111111-1111-1111-1111-111111111111",
+    plantilla_id: "00000000-0000-0000-0000-000000000000",
+    revision_publicacion: 4,
+    creada_en: "2026-11-14T10:15:00Z",
+    actualizada_en: "2026-11-16T14:30:00Z",
+  },
+  {
+    publicacion_id: "p2222222-0002-4000-8000-000000000002",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    titulo: "Defensa en Profundidad: Cookies HttpOnly y Mitigación CSRF en CMS Desacoplados",
+    slug: "defensa-en-profundidad-cookies-csrf-cms",
+    contenido:
+      "<h2>Arquitectura de sesión segura</h2><p>Las cookies de sesión con directivas <em>SameSite=Lax</em> y <em>HttpOnly</em> protegen las credenciales administrativas frente a ataques de robo por XSS.</p><blockquote>La seguridad no es una capa externa, sino una propiedad fundamental del diseño.</blockquote>",
+    estado: "BORRADOR",
+    categoria_id: "c3333333-3333-3333-3333-333333333333",
+    plantilla_id: "00000000-0000-0000-0000-000000000000",
+    revision_publicacion: 2,
+    creada_en: "2026-11-16T11:00:00Z",
+    actualizada_en: "2026-11-16T17:40:00Z",
+  },
+  {
+    publicacion_id: "p2222222-0002-4000-8000-000000000004",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    titulo: "Estrategias de Caché y Revalidación Estática en Edge Networks",
+    slug: "estrategias-cache-revalidacion-estatica-edge",
+    contenido:
+      "<h2>Entrega en el borde</h2><p>Análisis comparativo de cabeceras <code>stale-while-revalidate</code> frente a regeneración estática bajo demanda.</p><p>Este borrador contiene notas preliminares para la siguiente iteración de arquitectura.</p>",
+    estado: "BORRADOR",
+    categoria_id: "c1111111-1111-1111-1111-111111111111",
+    plantilla_id: "00000000-0000-0000-0000-000000000000",
+    revision_publicacion: 1,
+    creada_en: "2026-11-17T09:30:00Z",
+    actualizada_en: "2026-11-17T10:15:00Z",
+  },
+  {
+    publicacion_id: "p3333333-0003-4000-8000-000000000003",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    titulo: "Bitácora Histórica: Migración del Reverse Proxy Caddy a Contenedores Aislados",
+    slug: "bitacora-historica-migracion-caddy-contenedores",
+    contenido:
+      "<h2>Registro de transición técnica</h2><p>Esta publicación documenta la configuración original del gateway reverso Caddy y ha sido archivada permanentemente como registro histórico.</p><p>Nota: Las publicaciones archivadas no pueden modificarse.</p>",
+    estado: "ARCHIVADA",
+    categoria_id: "c2222222-2222-2222-2222-222222222222",
+    plantilla_id: "00000000-0000-0000-0000-000000000000",
+    revision_publicacion: 5,
+    creada_en: "2026-11-10T09:00:00Z",
+    actualizada_en: "2026-11-15T08:20:00Z",
+  },
+];
+
+export const SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+export const ALLOWED_HTML_TAGS = new Set([
+  "p",
+  "br",
+  "h2",
+  "h3",
+  "h4",
+  "strong",
+  "em",
+  "b",
+  "i",
+  "ul",
+  "ol",
+  "li",
+  "a",
+  "pre",
+  "code",
+  "blockquote",
+]);
+
+export function sanitizeEditorialHtml(rawHtml: string): string {
+  if (typeof window === "undefined" || !rawHtml) return "";
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(rawHtml, "text/html");
+
+  const DISCARD_CONTENT_TAGS = new Set(["script", "style", "noscript", "iframe", "object", "embed"]);
+
+  function cleanNode(node: Node): Node | null {
+    if (node.nodeType === Node.TEXT_NODE) {
+      return node.cloneNode(true);
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      return null;
+    }
+    const el = node as HTMLElement;
+    const tagName = el.tagName.toLowerCase();
+
+    if (DISCARD_CONTENT_TAGS.has(tagName)) {
+      return null;
+    }
+
+    if (!ALLOWED_HTML_TAGS.has(tagName)) {
+      const fragment = document.createDocumentFragment();
+      for (const child of Array.from(el.childNodes)) {
+        const cleanedChild = cleanNode(child);
+        if (cleanedChild) fragment.appendChild(cleanedChild);
+      }
+      return fragment;
+    }
+
+    const cleanEl = document.createElement(tagName);
+    if (tagName === "a") {
+      const href = el.getAttribute("href") ?? "";
+      const isAllowedProtocol =
+        href.startsWith("http://") ||
+        href.startsWith("https://") ||
+        href.startsWith("mailto:") ||
+        href.startsWith("#") ||
+        href.startsWith("/");
+      if (isAllowedProtocol) {
+        cleanEl.setAttribute("href", href);
+      }
+      const title = el.getAttribute("title");
+      if (title) cleanEl.setAttribute("title", title);
+    }
+
+    for (const child of Array.from(el.childNodes)) {
+      const cleanedChild = cleanNode(child);
+      if (cleanedChild) cleanEl.appendChild(cleanedChild);
+    }
+    return cleanEl;
+  }
+
+  const container = document.createElement("div");
+  for (const child of Array.from(doc.body.childNodes)) {
+    const cleaned = cleanNode(child);
+    if (cleaned) container.appendChild(cleaned);
+  }
+  return container.innerHTML;
+}
+
+export function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+export function formatDate(iso: string): string {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString("es-MX", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+export function renderLocalPreviewHtml(
+  publication: Publicacion,
+  template: Plantilla = PREVIEW_STANDARD_TEMPLATE,
+): string {
+  const theme = template.estructura.tema;
+  const title = publication.titulo?.trim() || "Sin título";
+  const content = publication.contenido && publication.contenido.trim()
+    ? sanitizeEditorialHtml(publication.contenido)
+    : '<p class="placeholder">Sin contenido redactado.</p>';
+  const archivedNotice = publication.estado === "ARCHIVADA"
+    ? '<p class="estado-archivada">Publicación archivada</p>'
+    : "";
+  const color = theme.color_principal || "#4A234C";
+  const width = theme.ancho_contenido_px || 760;
+
+  return `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>${title}</title>
+<style>
+:root { color: ${color}; }
+body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; background: #fff; color: #1f2937; line-height: 1.6; }
+main { max-width: ${width}px; margin: 0 auto; padding: 2.5rem 1.25rem; }
+h1 { color: ${color}; font-size: 2.25rem; font-family: Georgia, Cambria, "Times New Roman", Times, serif; margin-top: 0; margin-bottom: 1rem; line-height: 1.25; }
+h2 { color: ${color}; margin-top: 2rem; margin-bottom: 0.75rem; font-size: 1.45rem; }
+h3 { color: ${color}; margin-top: 1.5rem; margin-bottom: 0.5rem; font-size: 1.2rem; }
+p { margin: 1rem 0; color: #374151; font-size: 1.05rem; }
+blockquote { border-left: 3px solid ${color}; margin: 1.5rem 0; padding-left: 1rem; font-style: italic; color: #4b5563; }
+pre { background: #f3f4f6; padding: 1rem; border-radius: 6px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.875rem; }
+code { background: #f3f4f6; padding: 0.2rem 0.4rem; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.875rem; }
+.estado-archivada { color: #7c2d12; font-size: .875rem; background: #fee2e2; padding: 0.5rem 0.75rem; border-radius: 4px; border: 1px solid #fca5a5; display: inline-block; margin-bottom: 1.25rem; font-weight: 600; }
+.placeholder { color: #6b7280; font-style: italic; }
+</style>
+</head>
+<body>
+<main>
+${archivedNotice}
+<h1>${title}</h1>
+<article>${content}</article>
+</main>
+</body>
+</html>`;
+}
+
+export const PREVIEW_METRICS_BLOGDEV: DailyMetric[] = [
+  { metric_date: "2026-11-04", source: "ga4", users: 54, sessions: 72, page_views: 138 },
+  { metric_date: "2026-11-04", source: "search_console", clicks: 22, impressions: 410, click_through_rate: 0.0537, average_position: 8.2 },
+  { metric_date: "2026-11-05", source: "ga4", users: 61, sessions: 84, page_views: 165 },
+  { metric_date: "2026-11-05", source: "search_console", clicks: 28, impressions: 480, click_through_rate: 0.0583, average_position: 7.9 },
+  { metric_date: "2026-11-06", source: "ga4", users: 58, sessions: 79, page_views: 152 },
+  { metric_date: "2026-11-06", source: "search_console", clicks: 25, impressions: 460, click_through_rate: 0.0543, average_position: 8.0 },
+  { metric_date: "2026-11-07", source: "ga4", users: 72, sessions: 98, page_views: 194 },
+  { metric_date: "2026-11-07", source: "search_console", clicks: 34, impressions: 560, click_through_rate: 0.0607, average_position: 7.4 },
+  { metric_date: "2026-11-08", source: "ga4", users: 69, sessions: 91, page_views: 180 },
+  { metric_date: "2026-11-08", source: "search_console", clicks: 31, impressions: 520, click_through_rate: 0.0596, average_position: 7.6 },
+  { metric_date: "2026-11-09", source: "ga4", users: 80, sessions: 112, page_views: 225 },
+  { metric_date: "2026-11-09", source: "search_console", clicks: 39, impressions: 630, click_through_rate: 0.0619, average_position: 7.1 },
+  { metric_date: "2026-11-10", source: "ga4", users: 85, sessions: 119, page_views: 242 },
+  { metric_date: "2026-11-10", source: "search_console", clicks: 42, impressions: 690, click_through_rate: 0.0609, average_position: 6.8 },
+  { metric_date: "2026-11-11", source: "ga4", users: 92, sessions: 128, page_views: 265 },
+  { metric_date: "2026-11-11", source: "search_console", clicks: 48, impressions: 750, click_through_rate: 0.0640, average_position: 6.5 },
+  { metric_date: "2026-11-12", source: "ga4", users: 88, sessions: 121, page_views: 250 },
+  { metric_date: "2026-11-12", source: "search_console", clicks: 44, impressions: 710, click_through_rate: 0.0620, average_position: 6.7 },
+  { metric_date: "2026-11-13", source: "ga4", users: 96, sessions: 135, page_views: 280 },
+  { metric_date: "2026-11-13", source: "search_console", clicks: 52, impressions: 820, click_through_rate: 0.0634, average_position: 6.2 },
+  { metric_date: "2026-11-14", source: "ga4", users: 104, sessions: 146, page_views: 310 },
+  { metric_date: "2026-11-14", source: "search_console", clicks: 57, impressions: 890, click_through_rate: 0.0640, average_position: 5.9 },
+  { metric_date: "2026-11-15", source: "ga4", users: 99, sessions: 138, page_views: 295 },
+  { metric_date: "2026-11-15", source: "search_console", clicks: 50, impressions: 810, click_through_rate: 0.0617, average_position: 6.3 },
+  { metric_date: "2026-11-16", source: "ga4", users: 112, sessions: 158, page_views: 340 },
+  { metric_date: "2026-11-16", source: "search_console", clicks: 61, impressions: 940, click_through_rate: 0.0649, average_position: 5.7 },
+  { metric_date: "2026-11-17", source: "ga4", users: 78, sessions: 105, page_views: 215 },
+  { metric_date: "2026-11-17", source: "search_console", clicks: 38, impressions: 610, click_through_rate: 0.0623, average_position: 6.0 },
+];
+
+export const PREVIEW_METRICS_LANDING: DailyMetric[] = [
+  { metric_date: "2026-11-04", source: "ga4", users: 18, sessions: 24, page_views: 38 },
+  { metric_date: "2026-11-04", source: "search_console", clicks: 6, impressions: 140, click_through_rate: 0.0429, average_position: 12.8 },
+  { metric_date: "2026-11-05", source: "ga4", users: 22, sessions: 29, page_views: 45 },
+  { metric_date: "2026-11-05", source: "search_console", clicks: 8, impressions: 165, click_through_rate: 0.0485, average_position: 12.4 },
+  { metric_date: "2026-11-06", source: "ga4", users: 19, sessions: 25, page_views: 41 },
+  { metric_date: "2026-11-06", source: "search_console", clicks: 7, impressions: 155, click_through_rate: 0.0452, average_position: 12.6 },
+  { metric_date: "2026-11-07", source: "ga4", users: 26, sessions: 34, page_views: 55 },
+  { metric_date: "2026-11-07", source: "search_console", clicks: 10, impressions: 190, click_through_rate: 0.0526, average_position: 11.9 },
+  { metric_date: "2026-11-08", source: "ga4", users: 24, sessions: 31, page_views: 50 },
+  { metric_date: "2026-11-08", source: "search_console", clicks: 9, impressions: 180, click_through_rate: 0.0500, average_position: 12.1 },
+  { metric_date: "2026-11-09", source: "ga4", users: 29, sessions: 38, page_views: 62 },
+  { metric_date: "2026-11-09", source: "search_console", clicks: 12, impressions: 215, click_through_rate: 0.0558, average_position: 11.5 },
+  { metric_date: "2026-11-10", source: "ga4", users: 31, sessions: 42, page_views: 68 },
+  { metric_date: "2026-11-10", source: "search_console", clicks: 13, impressions: 235, click_through_rate: 0.0553, average_position: 11.2 },
+  { metric_date: "2026-11-11", source: "ga4", users: 35, sessions: 46, page_views: 74 },
+  { metric_date: "2026-11-11", source: "search_console", clicks: 15, impressions: 260, click_through_rate: 0.0577, average_position: 10.9 },
+  { metric_date: "2026-11-12", source: "ga4", users: 33, sessions: 44, page_views: 70 },
+  { metric_date: "2026-11-12", source: "search_console", clicks: 14, impressions: 245, click_through_rate: 0.0571, average_position: 11.1 },
+  { metric_date: "2026-11-13", source: "ga4", users: 38, sessions: 51, page_views: 82 },
+  { metric_date: "2026-11-13", source: "search_console", clicks: 17, impressions: 290, click_through_rate: 0.0586, average_position: 10.6 },
+  { metric_date: "2026-11-14", source: "ga4", users: 41, sessions: 55, page_views: 90 },
+  { metric_date: "2026-11-14", source: "search_console", clicks: 19, impressions: 315, click_through_rate: 0.0603, average_position: 10.2 },
+  { metric_date: "2026-11-15", source: "ga4", users: 37, sessions: 49, page_views: 80 },
+  { metric_date: "2026-11-15", source: "search_console", clicks: 16, impressions: 285, click_through_rate: 0.0561, average_position: 10.7 },
+  { metric_date: "2026-11-16", source: "ga4", users: 44, sessions: 60, page_views: 98 },
+  { metric_date: "2026-11-16", source: "search_console", clicks: 21, impressions: 330, click_through_rate: 0.0636, average_position: 9.8 },
+  { metric_date: "2026-11-17", source: "ga4", users: 28, sessions: 36, page_views: 58 },
+  { metric_date: "2026-11-17", source: "search_console", clicks: 11, impressions: 200, click_through_rate: 0.0550, average_position: 10.4 },
+];
+
+export const PREVIEW_CONSTRUCTIONS_BLOGDEV: SolicitudConstruccion[] = [
+  {
+    solicitud_id: "sol-bdev-v14-uuid",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    revision_sitio: 14,
+    estado: "GENERADA",
+    artefacto_id: "art-bdev-v14-7f8a9b",
+    checksum_artefacto: "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0",
+    ultimo_error: null,
+    creado_en: "2026-11-16T18:25:00Z",
+    actualizado_en: "2026-11-16T18:27:30Z",
+  },
+  {
+    solicitud_id: "sol-bdev-v13-uuid",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    revision_sitio: 13,
+    estado: "GENERADA",
+    artefacto_id: "art-bdev-v13-4c5d6e",
+    checksum_artefacto: "b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01a",
+    ultimo_error: null,
+    creado_en: "2026-11-14T10:10:00Z",
+    actualizado_en: "2026-11-14T10:12:15Z",
+  },
+];
+
+export const PREVIEW_DEPLOYMENTS_BLOGDEV: OrdenDespliegue[] = [
+  {
+    orden_id: "ord-bdev-v14-uuid",
+    solicitud_id: "sol-bdev-v14-uuid",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    revision_sitio: 14,
+    estado: "DESPLEGADA",
+    despliegue_externo_id: "dpl_6k7v8w9x0y1z_ready",
+    destino_activado: "https://blogdev-staging.vercel.app",
+    ultimo_error: null,
+    creado_en: "2026-11-16T18:28:00Z",
+    actualizado_en: "2026-11-16T18:30:12Z",
+  },
+  {
+    orden_id: "ord-bdev-v13-uuid",
+    solicitud_id: "sol-bdev-v13-uuid",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    revision_sitio: 13,
+    estado: "DESPLEGADA",
+    despliegue_externo_id: "dpl_5j6u7v8w9x0y_ready",
+    destino_activado: "https://blogdev-staging.vercel.app",
+    ultimo_error: null,
+    creado_en: "2026-11-14T10:13:00Z",
+    actualizado_en: "2026-11-14T10:15:20Z",
+  },
+];
+
+export const PREVIEW_ACTIVITIES_BLOGDEV: ActividadItem[] = [
+  {
+    actividad_id: "act-bdev-dpl-14",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    sitio_nombre: "BlogDev",
+    usuario_email: "ivanna@blogdev.local",
+    tipo_accion: "DESPLIEGUE_SOLICITADO",
+    modulo: "DESPLIEGUE",
+    recurso_id: "ord-bdev-v14-uuid",
+    recurso_nombre: "Despliegue rev. 14",
+    estado_resultado: "EXITO",
+    metadatos: {
+      revision_sitio: 14,
+      estado: "DESPLEGADA",
+      despliegue_externo_id: "dpl_6k7v8w9x0y1z_ready",
+      destino_activado: "https://blogdev-staging.vercel.app",
+    },
+    creado_en: "2026-11-16T18:28:00Z",
+  },
+  {
+    actividad_id: "act-bdev-build-14",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    sitio_nombre: "BlogDev",
+    usuario_email: "ivanna@blogdev.local",
+    tipo_accion: "CONSTRUCCION_SOLICITADA",
+    modulo: "DESPLIEGUE",
+    recurso_id: "sol-bdev-v14-uuid",
+    recurso_nombre: "Compilación rev. 14",
+    estado_resultado: "EXITO",
+    metadatos: {
+      revision_sitio: 14,
+      estado: "GENERADA",
+      artefacto_id: "art-bdev-v14-7f8a9b",
+    },
+    creado_en: "2026-11-16T18:25:00Z",
+  },
+  {
+    actividad_id: "act-bdev-dpl-13",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    sitio_nombre: "BlogDev",
+    usuario_email: "ivanna@blogdev.local",
+    tipo_accion: "DESPLIEGUE_SOLICITADO",
+    modulo: "DESPLIEGUE",
+    recurso_id: "ord-bdev-v13-uuid",
+    recurso_nombre: "Despliegue rev. 13",
+    estado_resultado: "EXITO",
+    metadatos: {
+      revision_sitio: 13,
+      estado: "DESPLEGADA",
+      despliegue_externo_id: "dpl_5j6u7v8w9x0y_ready",
+      destino_activado: "https://blogdev-staging.vercel.app",
+    },
+    creado_en: "2026-11-14T10:13:00Z",
+  },
+  {
+    actividad_id: "act-bdev-build-13",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    sitio_nombre: "BlogDev",
+    usuario_email: "ivanna@blogdev.local",
+    tipo_accion: "CONSTRUCCION_SOLICITADA",
+    modulo: "DESPLIEGUE",
+    recurso_id: "sol-bdev-v13-uuid",
+    recurso_nombre: "Compilación rev. 13",
+    estado_resultado: "EXITO",
+    metadatos: {
+      revision_sitio: 13,
+      estado: "GENERADA",
+      artefacto_id: "art-bdev-v13-4c5d6e",
+    },
+    creado_en: "2026-11-14T10:10:00Z",
+  },
+];
+
+export const PREVIEW_CONSTRUCTIONS_LANDING: SolicitudConstruccion[] = [
+  {
+    solicitud_id: "sol-land-v3-uuid",
+    sitio_id: "e4c18495-e224-4c7f-a135-6e9f03c88b02",
+    revision_sitio: 3,
+    estado: "GENERADA",
+    artefacto_id: "art-land-v3-12ab34",
+    checksum_artefacto: "c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef01234",
+    ultimo_error: null,
+    creado_en: "2026-11-10T14:10:00Z",
+    actualizado_en: "2026-11-10T14:12:00Z",
+  },
+];
+
+export const PREVIEW_DEPLOYMENTS_LANDING: OrdenDespliegue[] = [
+  {
+    orden_id: "ord-land-v3-uuid",
+    solicitud_id: "sol-land-v3-uuid",
+    sitio_id: "e4c18495-e224-4c7f-a135-6e9f03c88b02",
+    revision_sitio: 3,
+    estado: "DESPLEGADA",
+    despliegue_externo_id: "dpl_land_3_ready",
+    destino_activado: "https://ivannadev.vercel.app",
+    ultimo_error: null,
+    creado_en: "2026-11-10T14:13:00Z",
+    actualizado_en: "2026-11-10T14:15:00Z",
+  },
+];
+
+export const PREVIEW_ACTIVITIES_LANDING: ActividadItem[] = [
+  {
+    actividad_id: "act-land-dpl-3",
+    sitio_id: "e4c18495-e224-4c7f-a135-6e9f03c88b02",
+    sitio_nombre: "Landing Profesional",
+    usuario_email: "ivanna@blogdev.local",
+    tipo_accion: "DESPLIEGUE_SOLICITADO",
+    modulo: "DESPLIEGUE",
+    recurso_id: "ord-land-v3-uuid",
+    recurso_nombre: "Despliegue rev. 3",
+    estado_resultado: "EXITO",
+    metadatos: {
+      revision_sitio: 3,
+      estado: "DESPLEGADA",
+      despliegue_externo_id: "dpl_land_3_ready",
+      destino_activado: "https://ivannadev.vercel.app",
+    },
+    creado_en: "2026-11-10T14:13:00Z",
+  },
+  {
+    actividad_id: "act-land-build-3",
+    sitio_id: "e4c18495-e224-4c7f-a135-6e9f03c88b02",
+    sitio_nombre: "Landing Profesional",
+    usuario_email: "ivanna@blogdev.local",
+    tipo_accion: "CONSTRUCCION_SOLICITADA",
+    modulo: "DESPLIEGUE",
+    recurso_id: "sol-land-v3-uuid",
+    recurso_nombre: "Compilación rev. 3",
+    estado_resultado: "EXITO",
+    metadatos: {
+      revision_sitio: 3,
+      estado: "GENERADA",
+      artefacto_id: "art-land-v3-12ab34",
+    },
+    creado_en: "2026-11-10T14:10:00Z",
+  },
+];

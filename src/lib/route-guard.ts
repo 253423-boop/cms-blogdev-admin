@@ -7,12 +7,23 @@ interface RouteContext {
 }
 
 export async function guardAdminRoute(context: RouteContext, next: () => Promise<Response>): Promise<Response> {
-  const { pathname } = context.url;
+  const { pathname, searchParams } = context.url;
   const isLogin = pathname === "/login/" || pathname === "/login";
   const isPanel = pathname === "/panel/" || pathname === "/panel" || pathname.startsWith("/panel/");
   if (!isLogin && !isPanel) return next();
 
   const cookieHeader = context.request.headers.get("cookie") ?? "";
+
+  // Mecanismo seguro de Vista Previa Visual (exclusivo para desarrollo local con EC2 apagada)
+  // Totalmente excluido de produccion por import.meta.env.DEV (dead code elimination)
+  const isDevPreview = import.meta.env.DEV && (searchParams.get("preview") === "true" || cookieHeader.includes("cms_preview_mode=true"));
+  if (isDevPreview && isPanel) {
+    const response = await next();
+    if (!cookieHeader.includes("cms_preview_mode=true")) {
+      response.headers.append("set-cookie", "cms_preview_mode=true; Path=/; SameSite=Lax");
+    }
+    return response;
+  }
 
   // Si visita el login sin cookie de sesion, servir el formulario de inmediato
   if (isLogin && !cookieHeader.includes("cms_blogdev_session")) {

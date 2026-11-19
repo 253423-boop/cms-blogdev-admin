@@ -1,20 +1,95 @@
 ---
 import AdminLayout from "../../layouts/AdminLayout.astro";
-import EmptyState from "../../components/ui/EmptyState.astro";
+
 const sections = {
-  sitios: ["Sitios", "La gestión de sitios se conectará a API 1 en una etapa posterior."],
-  publicaciones: ["Publicaciones", "El editor y la lista se habilitarán con datos reales."],
-  borradores: ["Borradores", "Los flujos editoriales aún no están conectados."],
-  categorias: ["Categorías", "La organización editorial se integrará después."],
-  plantilla: ["Plantilla", "La edición de la plantilla estándar se implementará después."],
-  previsualizacion: ["Previsualización", "Los accesos temporales de construcción se conectarán después."],
-  metricas: ["Métricas", "Las consultas reales de API 3 aparecerán cuando haya datos disponibles."],
-  despliegue: ["Publicación y despliegue", "Las solicitudes de construcción y despliegue se integrarán después."],
+  sitios: ["Sitios", "Gestión y configuración de dominios e infraestructura multi-sitio."],
+  publicaciones: ["Publicaciones", "Listado editorial y editor de artículos de producción."],
+  borradores: ["Borradores", "Bandeja de borradores y ciclo de revisión editorial."],
+  categorias: ["Categorías", "Taxonomía y organización temática de los artículos."],
+  plantilla: ["Plantilla Estándar", "Configuración estética, tokens de diseño y layouts de sitio."],
+  previsualizacion: ["Previsualización", "Renderizado seguro en tiempo real de artículos y borradores."],
+  metricas: ["Métricas", "Consultas de analítica y tráfico de Google Analytics 4 y Search Console."],
+  despliegue: ["Publicación y Despliegue", "Pipeline de generación estática con Astro SSG y entrega a Vercel."],
 } as const;
+
 const sectionParam = Astro.params.section;
 if (!sectionParam || !(sectionParam in sections)) return Astro.redirect("/panel/");
 const section = sectionParam as keyof typeof sections;
 const [title, detail] = sections[section];
 ---
-<AdminLayout title={`${title} | CMS BlogDev`}><section class="placeholder-page"><p class="section-label">Módulo</p><h1>{title}</h1><EmptyState title="Módulo preparado" detail={detail} /></section></AdminLayout>
-<style>h1 { margin: .45rem 0 0; font-family: Georgia, serif; font-size: clamp(2.4rem, 5vw, 4.4rem); font-weight: 500; letter-spacing: -.05em; }</style>
+
+<AdminLayout title={`${title} | CMS BlogDev`} sectionName={title}>
+  <section class="page-heading">
+    <div>
+      <p class="section-label">Módulo del CMS</p>
+      <h1>{title}</h1>
+      <p>{detail}</p>
+    </div>
+  </section>
+
+  <div class="module-placeholder card-surface">
+    <div class="placeholder-icon" aria-hidden="true">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+        <line x1="3" y1="9" x2="21" y2="9" />
+        <line x1="9" y1="21" x2="9" y2="9" />
+      </svg>
+    </div>
+    <div class="placeholder-info">
+      <h3>Módulo preparado para integración</h3>
+      <p>
+        Este módulo cuenta con sus contratos y endpoints correspondientes en API 1. Para consultar y editar datos en vivo, la instancia AWS EC2 debe estar activa.
+      </p>
+      <div class="placeholder-actions">
+        <a href="/panel/" class="btn btn--outline">Volver al inicio</a>
+        <a href="/panel/sitios/" class="btn btn--subtle">Ver sitios activos</a>
+      </div>
+    </div>
+  </div>
+</AdminLayout>
+
+<style>
+  .module-placeholder {
+    padding: 3rem 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 1.25rem;
+    max-width: 44rem;
+    margin: 1.5rem auto 0;
+  }
+
+  .placeholder-icon {
+    width: 4rem;
+    height: 4rem;
+    border-radius: 50%;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    color: var(--brand);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .placeholder-info h3 {
+    margin: 0 0 0.45rem;
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .placeholder-info p {
+    margin: 0 auto 1.5rem;
+    max-width: 32rem;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+
+  .placeholder-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+</style>
