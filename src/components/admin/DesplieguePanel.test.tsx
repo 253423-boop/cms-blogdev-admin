@@ -120,6 +120,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.clearAllMocks();
+  vi.useRealTimers();
 });
 
 describe("DesplieguePanel Component Integration", () => {
@@ -205,7 +207,7 @@ describe("DesplieguePanel Component Integration", () => {
     expect(api1.requestDeployment).not.toHaveBeenCalled();
   });
 
-  it("triggers deployment pipeline when confirming execution", async () => {
+  it("triggers deployment pipeline when confirming execution with instant generated artifact", async () => {
     vi.mocked(api1.requestConstruction).mockResolvedValueOnce({
       solicitud_id: "new-sol-1",
       sitio_id: mockSites[0].sitio_id,
@@ -238,9 +240,271 @@ describe("DesplieguePanel Component Integration", () => {
 
     await waitFor(() => {
       expect(api1.requestConstruction).toHaveBeenCalledWith(mockSites[0].sitio_id, 14);
-      expect(api1.requestDeployment).toHaveBeenCalledWith(mockSites[0].sitio_id, "new-sol-1", 14);
+      expect(api1.requestDeployment).toHaveBeenCalledWith(mockSites[0].sitio_id, "new-sol-1", 14, expect.any(String));
       expect(screen.getByText(/desplegado exitosamente en vercel/i)).toBeDefined();
     });
+  });
+
+  it("handles asynchronous flow: PENDIENTE -> EN_PROCESO -> GENERADA and requests deployment only after GENERADA", async () => {
+    vi.mocked(api1.requestConstruction).mockResolvedValueOnce({
+      solicitud_id: "async-sol-100",
+      sitio_id: mockSites[0].sitio_id,
+      revision_sitio: 14,
+      estado: "PENDIENTE",
+      artefacto_id: null,
+      checksum_artefacto: null,
+    });
+
+    let constructionPollCount = 0;
+    vi.mocked(api1.getConstruction).mockImplementation(async (id: string) => {
+      if (id === "async-sol-100") {
+        constructionPollCount++;
+        if (constructionPollCount === 1) {
+          return {
+            solicitud_id: "async-sol-100",
+            sitio_id: mockSites[0].sitio_id,
+            revision_sitio: 14,
+            estado: "EN_PROCESO",
+            artefacto_id: null,
+            checksum_artefacto: null,
+          };
+        }
+        return {
+          solicitud_id: "async-sol-100",
+          sitio_id: mockSites[0].sitio_id,
+          revision_sitio: 14,
+          estado: "GENERADA",
+          artefacto_id: "art-async-valid-1",
+          checksum_artefacto: "abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
+        };
+      }
+      return mockConstructionBlogDev;
+    });
+
+    // Deployment response: EN_PROCESO initially
+    vi.mocked(api1.requestDeployment).mockResolvedValueOnce({
+      orden_id: "ord-async-200",
+      solicitud_id: "async-sol-100",
+      sitio_id: mockSites[0].sitio_id,
+      revision_sitio: 14,
+      estado: "EN_PROCESO",
+      despliegue_externo_id: "dpl_live_123",
+      destino_activado: null,
+    });
+
+    // Deployment poll: DESPLEGADA
+    vi.mocked(api1.getDeployment).mockImplementation(async (id: string) => {
+      if (id === "ord-async-200") {
+        return {
+          orden_id: "ord-async-200",
+          solicitud_id: "async-sol-100",
+          sitio_id: mockSites[0].sitio_id,
+          revision_sitio: 14,
+          estado: "DESPLEGADA",
+          despliegue_externo_id: "dpl_live_123",
+          destino_activado: "https://blogdev-staging.vercel.app",
+        };
+      }
+      return mockDeploymentBlogDev;
+    });
+
+    render(<DesplieguePanel pollingInterval={15} />);
+
+    await waitFor(() => {
+      const btn = screen.getByRole("button", { name: /ejecutar despliegue/i }) as HTMLButtonElement;
+      expect(btn).toBeDefined();
+      expect(btn.disabled).toBe(false);
+    });
+
+    const triggerBtn = screen.getByRole("button", { name: /ejecutar despliegue/i });
+    fireEvent.click(triggerBtn);
+
+    const confirmBtn = screen.getByRole("button", { name: /confirmar y ejecutar/i });
+    fireEvent.click(confirmBtn);
+
+    // Initial construction requested
+    await waitFor(() => {
+      expect(api1.requestConstruction).toHaveBeenCalledWith(mockSites[0].sitio_id, 14);
+    });
+
+    // Verify deployment requested after GENERADA
+    await waitFor(() => {
+      expect(api1.requestDeployment).toHaveBeenCalledWith(mockSites[0].sitio_id, "async-sol-100", 14, expect.any(String));
+    });
+
+    // Final deployment terminal state reached
+    await waitFor(() => {
+      expect(screen.getByText(/sitio desplegado exitosamente en vercel/i)).toBeDefined();
+    });
+  });
+
+  it("halts execution and reports error when construction reaches FALLIDA", async () => {
+    vi.mocked(api1.requestConstruction).mockResolvedValueOnce({
+      solicitud_id: "sol-fail-1",
+      sitio_id: mockSites[0].sitio_id,
+      revision_sitio: 14,
+      estado: "PENDIENTE",
+      artefacto_id: null,
+      checksum_artefacto: null,
+    });
+
+    vi.mocked(api1.getConstruction).mockImplementation(async (id: string) => {
+      if (id === "sol-fail-1") {
+        return {
+          solicitud_id: "sol-fail-1",
+          sitio_id: mockSites[0].sitio_id,
+          revision_sitio: 14,
+          estado: "FALLIDA",
+          artefacto_id: null,
+          checksum_artefacto: null,
+          ultimo_error: "Error de compilación en Astro SSG: Componente incompatible.",
+        };
+      }
+      return mockConstructionBlogDev;
+    });
+
+    render(<DesplieguePanel pollingInterval={15} />);
+
+    await waitFor(() => {
+      const btn = screen.getByRole("button", { name: /ejecutar despliegue/i }) as HTMLButtonElement;
+      expect(btn).toBeDefined();
+      expect(btn.disabled).toBe(false);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /ejecutar despliegue/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirmar y ejecutar/i }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/error de compilación en astro ssg: componente incompatible/i).length).toBeGreaterThanOrEqual(1);
+    });
+
+    // requestDeployment is never called
+    expect(api1.requestDeployment).not.toHaveBeenCalled();
+  });
+
+  it("halts execution when construction reaches GENERADA without artifact or checksum", async () => {
+    vi.mocked(api1.requestConstruction).mockResolvedValueOnce({
+      solicitud_id: "sol-missing-art",
+      sitio_id: mockSites[0].sitio_id,
+      revision_sitio: 14,
+      estado: "PENDIENTE",
+      artefacto_id: null,
+      checksum_artefacto: null,
+    });
+
+    vi.mocked(api1.getConstruction).mockImplementation(async (id: string) => {
+      if (id === "sol-missing-art") {
+        return {
+          solicitud_id: "sol-missing-art",
+          sitio_id: mockSites[0].sitio_id,
+          revision_sitio: 14,
+          estado: "GENERADA",
+          artefacto_id: null, // missing artifact
+          checksum_artefacto: null,
+        };
+      }
+      return mockConstructionBlogDev;
+    });
+
+    render(<DesplieguePanel pollingInterval={15} />);
+
+    await waitFor(() => {
+      const btn = screen.getByRole("button", { name: /ejecutar despliegue/i }) as HTMLButtonElement;
+      expect(btn).toBeDefined();
+      expect(btn.disabled).toBe(false);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /ejecutar despliegue/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirmar y ejecutar/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/la compilación no generó un artefacto válido con checksum para desplegar/i)).toBeDefined();
+    });
+
+    expect(api1.requestDeployment).not.toHaveBeenCalled();
+  });
+
+  it("handles network errors during polling with retry limit", async () => {
+    vi.mocked(api1.requestConstruction).mockResolvedValueOnce({
+      solicitud_id: "sol-net-err",
+      sitio_id: mockSites[0].sitio_id,
+      revision_sitio: 14,
+      estado: "PENDIENTE",
+      artefacto_id: null,
+      checksum_artefacto: null,
+    });
+
+    vi.mocked(api1.getConstruction).mockImplementation(async (id: string) => {
+      if (id === "sol-net-err") {
+        throw new api1.ApiError(0, "CONEXION_NO_DISPONIBLE", "Fallo de conexión.");
+      }
+      return mockConstructionBlogDev;
+    });
+
+    render(<DesplieguePanel pollingInterval={15} />);
+
+    await waitFor(() => {
+      const btn = screen.getByRole("button", { name: /ejecutar despliegue/i }) as HTMLButtonElement;
+      expect(btn).toBeDefined();
+      expect(btn.disabled).toBe(false);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /ejecutar despliegue/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirmar y ejecutar/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/fallo de conexión/i)).toBeDefined();
+    });
+  });
+
+  it("cleans up active timers when component unmounts and ignores late responses", async () => {
+    vi.mocked(api1.requestConstruction).mockResolvedValueOnce({
+      solicitud_id: "sol-unmount-1",
+      sitio_id: mockSites[0].sitio_id,
+      revision_sitio: 14,
+      estado: "PENDIENTE",
+      artefacto_id: null,
+      checksum_artefacto: null,
+    });
+
+    vi.mocked(api1.getConstruction).mockImplementation(async (id: string) => {
+      if (id === "sol-unmount-1") {
+        return {
+          solicitud_id: "sol-unmount-1",
+          sitio_id: mockSites[0].sitio_id,
+          revision_sitio: 14,
+          estado: "GENERADA",
+          artefacto_id: "art-unmount-1",
+          checksum_artefacto: "1111222233334444555566667777888899990000111122223333444455556666",
+        };
+      }
+      return mockConstructionBlogDev;
+    });
+
+    // Polling interval of 200ms allows unmounting while polling timer is waiting
+    const { unmount } = render(<DesplieguePanel pollingInterval={200} />);
+
+    await waitFor(() => {
+      const btn = screen.getByRole("button", { name: /ejecutar despliegue/i }) as HTMLButtonElement;
+      expect(btn).toBeDefined();
+      expect(btn.disabled).toBe(false);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /ejecutar despliegue/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirmar y ejecutar/i }));
+
+    await waitFor(() => {
+      expect(api1.requestConstruction).toHaveBeenCalled();
+    });
+
+    // Unmount while construction polling is scheduled
+    unmount();
+
+    // Wait for the duration to elapse to confirm no late calls happen
+    await new Promise((r) => setTimeout(r, 250));
+
+    // No further calls happen after unmount
+    expect(api1.requestDeployment).not.toHaveBeenCalled();
   });
 
   it("filters history by type (Todos, Solo Despliegues, Solo Compilaciones)", async () => {
@@ -344,5 +608,169 @@ describe("DesplieguePanel Component Integration", () => {
     await waitFor(() => {
       expect(screen.getByText(/sin registros en el historial/i)).toBeDefined();
     });
+  });
+
+  it("halts execution and reports error when construction reaches an unknown state", async () => {
+    vi.mocked(api1.requestConstruction).mockResolvedValueOnce({
+      solicitud_id: "sol-unk-1",
+      sitio_id: mockSites[0].sitio_id,
+      revision_sitio: 14,
+      estado: "PENDIENTE",
+      artefacto_id: null,
+      checksum_artefacto: null,
+    });
+
+    vi.mocked(api1.getConstruction).mockImplementation(async (id: string) => {
+      if (id === "sol-unk-1") {
+        return {
+          solicitud_id: "sol-unk-1",
+          sitio_id: mockSites[0].sitio_id,
+          revision_sitio: 14,
+          estado: "ESTADO_INEXISTENTE" as any,
+          artefacto_id: null,
+          checksum_artefacto: null,
+        };
+      }
+      return mockConstructionBlogDev;
+    });
+
+    render(<DesplieguePanel pollingInterval={15} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /ejecutar despliegue/i })).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /ejecutar despliegue/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirmar y ejecutar/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/estado desconocido de compilación recibido: estado_inexistente/i)).toBeDefined();
+    });
+
+    expect(api1.requestDeployment).not.toHaveBeenCalled();
+  });
+
+  it("halts execution and reports error when deployment reaches an unknown state", async () => {
+    vi.mocked(api1.requestConstruction).mockResolvedValueOnce({
+      solicitud_id: "sol-unk-dep",
+      sitio_id: mockSites[0].sitio_id,
+      revision_sitio: 14,
+      estado: "GENERADA",
+      artefacto_id: "art-unk-1",
+      checksum_artefacto: "1111222233334444555566667777888899990000111122223333444455556666",
+    });
+
+    vi.mocked(api1.requestDeployment).mockResolvedValueOnce({
+      orden_id: "ord-unk-dep",
+      solicitud_id: "sol-unk-dep",
+      sitio_id: mockSites[0].sitio_id,
+      revision_sitio: 14,
+      estado: "EN_PROCESO",
+      despliegue_externo_id: "dpl_unk",
+      destino_activado: null,
+    });
+
+    vi.mocked(api1.getDeployment).mockImplementation(async (id: string) => {
+      if (id === "ord-unk-dep") {
+        return {
+          orden_id: "ord-unk-dep",
+          solicitud_id: "sol-unk-dep",
+          sitio_id: mockSites[0].sitio_id,
+          revision_sitio: 14,
+          estado: "ANOMALIA_DESCONOCIDA" as any,
+          despliegue_externo_id: "dpl_unk",
+          destino_activado: null,
+        };
+      }
+      return mockDeploymentBlogDev;
+    });
+
+    render(<DesplieguePanel pollingInterval={15} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /ejecutar despliegue/i })).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /ejecutar despliegue/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirmar y ejecutar/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/estado desconocido de despliegue recibido: anomalia_desconocida/i)).toBeDefined();
+    });
+  });
+
+  it("generates unique idempotency keys across independent deployment operations", async () => {
+    // 1st operation
+    vi.mocked(api1.requestConstruction).mockResolvedValueOnce({
+      solicitud_id: "sol-op-1",
+      sitio_id: mockSites[0].sitio_id,
+      revision_sitio: 14,
+      estado: "GENERADA",
+      artefacto_id: "art-1",
+      checksum_artefacto: "1111222233334444555566667777888899990000111122223333444455556666",
+    });
+    vi.mocked(api1.requestDeployment).mockResolvedValueOnce({
+      orden_id: "ord-op-1",
+      solicitud_id: "sol-op-1",
+      sitio_id: mockSites[0].sitio_id,
+      revision_sitio: 14,
+      estado: "DESPLEGADA",
+      despliegue_externo_id: "dpl-1",
+      destino_activado: "https://blogdev-staging.vercel.app",
+    });
+
+    render(<DesplieguePanel pollingInterval={15} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /ejecutar despliegue/i })).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /ejecutar despliegue/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirmar y ejecutar/i }));
+
+    await waitFor(() => {
+      expect(api1.requestDeployment).toHaveBeenCalledTimes(1);
+    });
+
+    const keyFirstCall = vi.mocked(api1.requestDeployment).mock.calls[0][3];
+    expect(keyFirstCall).toBeTruthy();
+    expect(keyFirstCall).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    expect(keyFirstCall).not.toBe("00000000-0000-4000-8000-000000000000");
+
+    // 2nd independent operation
+    vi.mocked(api1.requestConstruction).mockResolvedValueOnce({
+      solicitud_id: "sol-op-2",
+      sitio_id: mockSites[0].sitio_id,
+      revision_sitio: 14,
+      estado: "GENERADA",
+      artefacto_id: "art-2",
+      checksum_artefacto: "2222333344445555666677778888999900001111222233334444555566667777",
+    });
+    vi.mocked(api1.requestDeployment).mockResolvedValueOnce({
+      orden_id: "ord-op-2",
+      solicitud_id: "sol-op-2",
+      sitio_id: mockSites[0].sitio_id,
+      revision_sitio: 14,
+      estado: "DESPLEGADA",
+      despliegue_externo_id: "dpl-2",
+      destino_activado: "https://blogdev-staging.vercel.app",
+    });
+
+    await waitFor(() => {
+      const btn = screen.getByRole("button", { name: /ejecutar despliegue/i }) as HTMLButtonElement;
+      expect(btn.disabled).toBe(false);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /ejecutar despliegue/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirmar y ejecutar/i }));
+
+    await waitFor(() => {
+      expect(api1.requestDeployment).toHaveBeenCalledTimes(2);
+    });
+
+    const keySecondCall = vi.mocked(api1.requestDeployment).mock.calls[1][3];
+    expect(keySecondCall).toBeTruthy();
+    expect(keySecondCall).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    expect(keySecondCall).not.toBe(keyFirstCall);
   });
 });

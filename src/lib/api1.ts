@@ -256,16 +256,27 @@ export function triggerSyncMetrics(
   });
 }
 
+export function generateIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40; // RFC 4122 version 4
+    bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 4122 variant (10xx)
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+  }
+  throw new Error("Entorno criptográfico no disponible para generar claves de idempotencia seguras.");
+}
+
 export function requestConstruction(
   sitioId: string,
   revisionSitio: number,
   idempotencyKey?: string,
 ): Promise<SolicitudConstruccion> {
-  const key =
-    idempotencyKey ||
-    (typeof crypto !== "undefined" && crypto.randomUUID
-      ? crypto.randomUUID()
-      : "00000000-0000-4000-8000-000000000000");
+  const key = idempotencyKey || generateIdempotencyKey();
   return apiRequest<SolicitudConstruccion>(`/sitios/${sitioId}/construcciones`, {
     method: "POST",
     headers: {
@@ -284,43 +295,18 @@ export function requestDeployment(
   solicitudId: string,
   revisionSitio: number,
   idempotencyKey?: string,
-): Promise<OrdenDespliegue>;
-export function requestDeployment(
-  sitioId: string,
-  revisionSitio: number,
-  artefactoId?: string,
-  idempotencyKey?: string,
-): Promise<OrdenDespliegue>;
-export function requestDeployment(
-  sitioId: string,
-  arg1: string | number,
-  arg2?: number | string,
-  arg3?: string,
 ): Promise<OrdenDespliegue> {
-  const key =
-    arg3 ||
-    (typeof crypto !== "undefined" && crypto.randomUUID
-      ? crypto.randomUUID()
-      : "00000000-0000-4000-8000-000000000000");
-
-  let payload: { solicitud_id?: string; revision_sitio: number; artefacto_id?: string };
-  if (typeof arg1 === "string") {
-    // (sitioId, solicitudId, revisionSitio)
-    payload = { solicitud_id: arg1, revision_sitio: typeof arg2 === "number" ? arg2 : 0 };
-  } else {
-    // (sitioId, revisionSitio, artefactoId)
-    payload = {
-      revision_sitio: arg1,
-      ...(typeof arg2 === "string" ? { artefacto_id: arg2, solicitud_id: arg2 } : {}),
-    };
-  }
+  const key = idempotencyKey || generateIdempotencyKey();
 
   return apiRequest<OrdenDespliegue>(`/sitios/${sitioId}/despliegues`, {
     method: "POST",
     headers: {
       "Idempotency-Key": key,
     },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({
+      solicitud_id: solicitudId,
+      revision_sitio: revisionSitio,
+    }),
   });
 }
 

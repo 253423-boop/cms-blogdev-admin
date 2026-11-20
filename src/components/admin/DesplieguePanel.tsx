@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   fetchActivities,
+  generateIdempotencyKey,
   getConstruction,
   getDeployment,
   listSites,
@@ -26,7 +27,14 @@ import {
 type HistoryFilter = "ALL" | "DEPLOY" | "BUILD";
 type DemoScenario = "SUCCESS" | "IN_PROGRESS" | "FAILED" | "EMPTY";
 
-export function DesplieguePanel() {
+const MAX_POLL_ITERATIONS = 90; // 90 * 2000ms = 180s (3 minutos)
+const MAX_CONSECUTIVE_NETWORK_ERRORS = 3;
+
+interface DesplieguePanelProps {
+  pollingInterval?: number;
+}
+
+export function DesplieguePanel({ pollingInterval = 2000 }: DesplieguePanelProps = {}) {
   const [sites, setSites] = useState<Sitio[]>([]);
   const [selectedSiteId, setSelectedSiteId] = useState<string>("");
   const [sitesLoading, setSitesLoading] = useState<boolean>(true);
@@ -51,17 +59,24 @@ export function DesplieguePanel() {
   // Escenario de demostración local
   const [demoScenario, setDemoScenario] = useState<DemoScenario>("SUCCESS");
 
-  const pollingRef = useRef<NodeJS.Timeout | null>(null);
+  const mountedRef = useRef<boolean>(true);
+  const activePollingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeOperationIdRef = useRef<string | null>(null);
+  const activeDeployIdempotencyKeyRef = useRef<string | null>(null);
 
   const cleanupPolling = () => {
-    if (pollingRef.current) {
-      clearInterval(pollingRef.current);
-      pollingRef.current = null;
+    if (activePollingTimeoutRef.current) {
+      clearTimeout(activePollingTimeoutRef.current);
+      activePollingTimeoutRef.current = null;
     }
+    activeOperationIdRef.current = null;
+    activeDeployIdempotencyKeyRef.current = null;
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       cleanupPolling();
     };
   }, []);
@@ -176,7 +191,11 @@ export function DesplieguePanel() {
             setActiveConstruction(construction);
           }
           if (deployOrder.estado === "PENDIENTE" || deployOrder.estado === "EN_PROCESO") {
-            startPolling(deployOrder.orden_id, deployOrder.solicitud_id);
+            const resumeOpId = `resume-${deployOrder.orden_id}`;
+            activeOperationIdRef.current = resumeOpId;
+            setIsExecuting(true);
+            setExecutionStep("DEPLOYING");
+            pollDeployment(deployOrder.orden_id, deployOrder.solicitud_id, siteId, resumeOpId, 0);
           }
         } catch {
           // Si no se puede obtener el detalle específico, se conserva la información de actividad
@@ -217,6 +236,9 @@ export function DesplieguePanel() {
 
   // 3. Manejo de cambio de sitio
   const handleSiteChange = (newSiteId: string) => {
+    cleanupPolling();
+    setIsExecuting(false);
+    setExecutionStep("IDLE");
     setSelectedSiteId(newSiteId);
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -231,37 +253,231 @@ export function DesplieguePanel() {
     }
   };
 
-  // 4. Polling periódico controlado
-  const startPolling = (ordenId: string, solicitudId?: string) => {
-    cleanupPolling();
-    pollingRef.current = setInterval(async () => {
+  // 4. Utilidades y Polling asíncrono controlado
+  const refreshHistory = (sitioId: string) => {
+    fetchActivities({ sitio_id: sitioId, modulo: "DESPLIEGUE", limit: 30 })
+      .then((res) => {
+        if (mountedRef.current) {
+          setHistoryItems(res.items);
+        }
+      })
+      .catch(() => {});
+  };
+
+  const handleApiError = (err: unknown, defaultMessage: string) => {
+    const apiErr =
+      err instanceof ApiError
+        ? err
+        : typeof err === "object" && err !== null && "status" in err
+          ? (err as ApiError)
+          : null;
+
+    if (apiErr) {
+      if (apiErr.status === 409) {
+        setErrorMessage(
+          apiErr.code === "DESPLIEGUE_EN_CURSO" || apiErr.message?.includes("DESPLIEGUE_EN_CURSO")
+            ? "Ya existe un despliegue en curso o la revisión indicada no está lista para publicar."
+            : apiErr.message || "Conflicto de concurrencia: Ya existe un despliegue en curso."
+        );
+      } else if (apiErr.status === 401) {
+        setErrorMessage("Sesión expirada. Inicia sesión nuevamente para desplegar.");
+      } else if (apiErr.status === 403) {
+        setErrorMessage("No tienes permisos suficientes para autorizar el despliegue.");
+      } else {
+        setErrorMessage(apiErr.message || defaultMessage);
+      }
+    } else if (err instanceof Error) {
+      setErrorMessage(err.message || defaultMessage);
+    } else {
+      setErrorMessage(defaultMessage);
+    }
+  };
+
+  // 4a. Polling de orden de despliegue en API 1
+  const pollDeployment = (
+    ordenId: string,
+    solicitudId: string,
+    sitioId: string,
+    operationId: string,
+    consecutiveErrors = 0,
+    pollIteration = 0
+  ) => {
+    activePollingTimeoutRef.current = setTimeout(async () => {
+      if (!mountedRef.current || activeOperationIdRef.current !== operationId) return;
+
       try {
         const deploy = await getDeployment(ordenId);
+        if (!mountedRef.current || activeOperationIdRef.current !== operationId) return;
+
         setActiveDeployment(deploy);
-        if (solicitudId) {
-          const constr = await getConstruction(solicitudId);
-          setActiveConstruction(constr);
-        }
-        if (deploy.estado === "DESPLEGADA" || deploy.estado === "FALLIDA") {
+
+        if (deploy.estado === "DESPLEGADA") {
           cleanupPolling();
           setIsExecuting(false);
-          setExecutionStep(deploy.estado === "DESPLEGADA" ? "COMPLETED" : "FAILED");
-          if (selectedSiteId) {
-            fetchActivities({ sitio_id: selectedSiteId, modulo: "DESPLIEGUE", limit: 30 }).then((res) => {
-              setHistoryItems(res.items);
-            });
+          setExecutionStep("COMPLETED");
+          setSuccessMessage(`Sitio desplegado exitosamente en Vercel.`);
+          refreshHistory(sitioId);
+        } else if (deploy.estado === "FALLIDA") {
+          cleanupPolling();
+          setIsExecuting(false);
+          setExecutionStep("FAILED");
+          setErrorMessage(deploy.ultimo_error || "El despliegue falló durante la publicación.");
+        } else if (deploy.estado === "PENDIENTE" || deploy.estado === "EN_PROCESO") {
+          if (pollIteration >= MAX_POLL_ITERATIONS) {
+            cleanupPolling();
+            setIsExecuting(false);
+            setExecutionStep("FAILED");
+            setErrorMessage("Tiempo de espera agotado durante la publicación en Vercel.");
+            return;
           }
+          pollDeployment(ordenId, solicitudId, sitioId, operationId, 0, pollIteration + 1);
+        } else {
+          cleanupPolling();
+          setIsExecuting(false);
+          setExecutionStep("FAILED");
+          setErrorMessage(`Estado desconocido de despliegue recibido: ${deploy.estado}`);
         }
-      } catch {
-        cleanupPolling();
-        setIsExecuting(false);
+      } catch (err: unknown) {
+        if (!mountedRef.current || activeOperationIdRef.current !== operationId) return;
+        if (consecutiveErrors < MAX_CONSECUTIVE_NETWORK_ERRORS) {
+          pollDeployment(ordenId, solicitudId, sitioId, operationId, consecutiveErrors + 1, pollIteration);
+        } else {
+          cleanupPolling();
+          setIsExecuting(false);
+          setExecutionStep("FAILED");
+          handleApiError(err, "Error de conexión durante el seguimiento del despliegue.");
+        }
       }
-    }, 3000);
+    }, pollingInterval);
+  };
+
+  // 4b. Proceder a solicitar despliegue únicamente cuando la construcción esté GENERADA con artefacto válido
+  const proceedToDeploy = async (
+    constr: SolicitudConstruccion,
+    sitioId: string,
+    revisionSitio: number,
+    operationId: string
+  ) => {
+    if (!mountedRef.current || activeOperationIdRef.current !== operationId) return;
+
+    if (constr.estado !== "GENERADA") {
+      cleanupPolling();
+      setIsExecuting(false);
+      setExecutionStep("FAILED");
+      setErrorMessage(`No se puede desplegar una compilación en estado ${constr.estado}.`);
+      return;
+    }
+
+    if (!constr.artefacto_id || !constr.checksum_artefacto) {
+      cleanupPolling();
+      setIsExecuting(false);
+      setExecutionStep("FAILED");
+      setErrorMessage("La compilación no generó un artefacto válido con checksum para desplegar.");
+      return;
+    }
+
+    setExecutionStep("DEPLOYING");
+
+    let deployRes: OrdenDespliegue;
+    try {
+      deployRes = await requestDeployment(
+        sitioId,
+        constr.solicitud_id,
+        revisionSitio,
+        activeDeployIdempotencyKeyRef.current ?? undefined
+      );
+    } catch (err: unknown) {
+      if (!mountedRef.current || activeOperationIdRef.current !== operationId) return;
+      cleanupPolling();
+      setIsExecuting(false);
+      setExecutionStep("FAILED");
+      handleApiError(err, "Error al procesar la solicitud de despliegue.");
+      return;
+    }
+
+    if (!mountedRef.current || activeOperationIdRef.current !== operationId) return;
+    setActiveDeployment(deployRes);
+
+    if (deployRes.estado === "DESPLEGADA") {
+      cleanupPolling();
+      setIsExecuting(false);
+      setExecutionStep("COMPLETED");
+      setSuccessMessage(`Sitio desplegado exitosamente en Vercel.`);
+      refreshHistory(sitioId);
+    } else if (deployRes.estado === "FALLIDA") {
+      cleanupPolling();
+      setIsExecuting(false);
+      setExecutionStep("FAILED");
+      setErrorMessage(deployRes.ultimo_error || "El despliegue falló durante la publicación.");
+    } else if (deployRes.estado === "PENDIENTE" || deployRes.estado === "EN_PROCESO") {
+      // Estado PENDIENTE o EN_PROCESO: iniciar seguimiento de la orden de despliegue
+      pollDeployment(deployRes.orden_id, constr.solicitud_id, sitioId, operationId, 0, 0);
+    } else {
+      cleanupPolling();
+      setIsExecuting(false);
+      setExecutionStep("FAILED");
+      setErrorMessage(`Estado desconocido de despliegue recibido: ${deployRes.estado}`);
+    }
+  };
+
+  // 4c. Polling de solicitud de construcción en API 1
+  const pollConstruction = (
+    solicitudId: string,
+    sitioId: string,
+    revisionSitio: number,
+    operationId: string,
+    consecutiveErrors = 0,
+    pollIteration = 0
+  ) => {
+    activePollingTimeoutRef.current = setTimeout(async () => {
+      if (!mountedRef.current || activeOperationIdRef.current !== operationId) return;
+
+      try {
+        const constr = await getConstruction(solicitudId);
+        if (!mountedRef.current || activeOperationIdRef.current !== operationId) return;
+
+        setActiveConstruction(constr);
+
+        if (constr.estado === "GENERADA") {
+          await proceedToDeploy(constr, sitioId, revisionSitio, operationId);
+        } else if (constr.estado === "FALLIDA") {
+          cleanupPolling();
+          setIsExecuting(false);
+          setExecutionStep("FAILED");
+          setErrorMessage(constr.ultimo_error || "La compilación SSG en API 2 falló.");
+        } else if (constr.estado === "PENDIENTE" || constr.estado === "EN_PROCESO") {
+          if (pollIteration >= MAX_POLL_ITERATIONS) {
+            cleanupPolling();
+            setIsExecuting(false);
+            setExecutionStep("FAILED");
+            setErrorMessage("Tiempo de espera agotado durante la compilación en API 2.");
+            return;
+          }
+          pollConstruction(solicitudId, sitioId, revisionSitio, operationId, 0, pollIteration + 1);
+        } else {
+          cleanupPolling();
+          setIsExecuting(false);
+          setExecutionStep("FAILED");
+          setErrorMessage(`Estado desconocido de compilación recibido: ${constr.estado}`);
+        }
+      } catch (err: unknown) {
+        if (!mountedRef.current || activeOperationIdRef.current !== operationId) return;
+        if (consecutiveErrors < MAX_CONSECUTIVE_NETWORK_ERRORS) {
+          pollConstruction(solicitudId, sitioId, revisionSitio, operationId, consecutiveErrors + 1, pollIteration);
+        } else {
+          cleanupPolling();
+          setIsExecuting(false);
+          setExecutionStep("FAILED");
+          handleApiError(err, "Error de conexión durante la compilación en API 2.");
+        }
+      }
+    }, pollingInterval);
   };
 
   // 5. Iniciar ejecución del despliegue (Confirmado por el usuario)
   const handleConfirmDeploy = async () => {
-    if (!currentSite) return;
+    if (!currentSite || isExecuting || isDeployLocked) return;
+    cleanupPolling();
     setShowConfirmModal(false);
     setIsExecuting(true);
     setErrorMessage(null);
@@ -270,7 +486,8 @@ export function DesplieguePanel() {
 
     if (offlineMode) {
       // Simulación local segura sin llamadas a red
-      setTimeout(() => {
+      const timeout1 = setTimeout(() => {
+        if (!mountedRef.current) return;
         setExecutionStep("DEPLOYING");
         setActiveConstruction({
           solicitud_id: "demo-build-auto",
@@ -282,7 +499,8 @@ export function DesplieguePanel() {
           creado_en: new Date().toISOString(),
         });
 
-        setTimeout(() => {
+        const timeout2 = setTimeout(() => {
+          if (!mountedRef.current) return;
           setExecutionStep("COMPLETED");
           setIsExecuting(false);
           setActiveDeployment({
@@ -297,47 +515,57 @@ export function DesplieguePanel() {
           });
           setSuccessMessage(`Despliegue simulado exitosamente para ${currentSite.nombre} (Revisión ${currentSite.revision_actual}).`);
         }, 1200);
+        activePollingTimeoutRef.current = timeout2;
       }, 1000);
+      activePollingTimeoutRef.current = timeout1;
       return;
     }
 
+    let operationId: string;
+    let deployIdempotencyKey: string;
     try {
-      // Paso 1: Solicitar Construcción SSG en API 2
-      const buildRes = await requestConstruction(currentSite.sitio_id, currentSite.revision_actual);
-      setActiveConstruction(buildRes);
-
-      // Paso 2: Si el backend responde inmediatamente o requiere esperar generación
-      setExecutionStep("DEPLOYING");
-      const deployRes = await requestDeployment(currentSite.sitio_id, buildRes.solicitud_id, currentSite.revision_actual);
-      setActiveDeployment(deployRes);
-
-      if (deployRes.estado === "PENDIENTE" || deployRes.estado === "EN_PROCESO") {
-        startPolling(deployRes.orden_id, buildRes.solicitud_id);
-      } else if (deployRes.estado === "DESPLEGADA") {
-        setExecutionStep("COMPLETED");
-        setIsExecuting(false);
-        setSuccessMessage(`Sitio ${currentSite.nombre} desplegado exitosamente en Vercel.`);
-      } else {
-        setExecutionStep("FAILED");
-        setIsExecuting(false);
-        setErrorMessage(deployRes.ultimo_error || "El despliegue falló durante la publicación.");
-      }
-    } catch (err: unknown) {
+      operationId = generateIdempotencyKey();
+      deployIdempotencyKey = generateIdempotencyKey();
+    } catch {
+      cleanupPolling();
       setIsExecuting(false);
       setExecutionStep("FAILED");
-      if (err instanceof ApiError) {
-        if (err.status === 409) {
-          setErrorMessage("Ya existe un despliegue en curso o la revisión indicada no está lista para publicar.");
-        } else if (err.status === 401) {
-          setErrorMessage("Sesión expirada. Inicia sesión nuevamente para desplegar.");
-        } else if (err.status === 403) {
-          setErrorMessage("No tienes permisos suficientes para autorizar el despliegue.");
-        } else {
-          setErrorMessage(err.message || "Error al procesar la solicitud de despliegue.");
-        }
+      setErrorMessage("Entorno no seguro: No es posible generar claves criptográficas de idempotencia.");
+      return;
+    }
+
+    activeOperationIdRef.current = operationId;
+    activeDeployIdempotencyKeyRef.current = deployIdempotencyKey;
+
+    try {
+      // Paso 1: Solicitar Construcción SSG en API 2 (a través de API 1)
+      const buildRes = await requestConstruction(currentSite.sitio_id, currentSite.revision_actual);
+      if (!mountedRef.current || activeOperationIdRef.current !== operationId) return;
+
+      setActiveConstruction(buildRes);
+
+      if (buildRes.estado === "GENERADA") {
+        await proceedToDeploy(buildRes, currentSite.sitio_id, currentSite.revision_actual, operationId);
+      } else if (buildRes.estado === "FALLIDA") {
+        cleanupPolling();
+        setIsExecuting(false);
+        setExecutionStep("FAILED");
+        setErrorMessage(buildRes.ultimo_error || "La compilación SSG falló.");
+      } else if (buildRes.estado === "PENDIENTE" || buildRes.estado === "EN_PROCESO") {
+        // Estado PENDIENTE o EN_PROCESO: iniciar polling hasta GENERADA
+        pollConstruction(buildRes.solicitud_id, currentSite.sitio_id, currentSite.revision_actual, operationId, 0, 0);
       } else {
-        setErrorMessage("Error de conexión al comunicar con API 1 / API 2.");
+        cleanupPolling();
+        setIsExecuting(false);
+        setExecutionStep("FAILED");
+        setErrorMessage(`Estado desconocido de compilación recibido: ${buildRes.estado}`);
       }
+    } catch (err: unknown) {
+      if (!mountedRef.current || activeOperationIdRef.current !== operationId) return;
+      cleanupPolling();
+      setIsExecuting(false);
+      setExecutionStep("FAILED");
+      handleApiError(err, "Error de conexión al comunicar con API 1.");
     }
   };
 
@@ -351,7 +579,13 @@ export function DesplieguePanel() {
   const deployCount = useMemo(() => historyItems.filter((h) => h.tipo_accion === "DESPLIEGUE_SOLICITADO").length, [historyItems]);
   const buildCount = useMemo(() => historyItems.filter((h) => h.tipo_accion === "CONSTRUCCION_SOLICITADA").length, [historyItems]);
 
-  const isDeployLocked = currentSite?.despliegue_bloqueado_por != null || isExecuting || activeDeployment?.estado === "PENDIENTE" || activeDeployment?.estado === "EN_PROCESO";
+  const isDeployLocked =
+    currentSite?.despliegue_bloqueado_por != null ||
+    isExecuting ||
+    activeDeployment?.estado === "PENDIENTE" ||
+    activeDeployment?.estado === "EN_PROCESO" ||
+    activeConstruction?.estado === "PENDIENTE" ||
+    activeConstruction?.estado === "EN_PROCESO";
 
   return (
     <div className="despliegue-panel">

@@ -9,6 +9,7 @@ import {
   fetchActivities,
   fetchPublicationPreviewHtml,
   fetchSiteMetrics,
+  generateIdempotencyKey,
   getCategory,
   getSession,
   getStandardTemplate,
@@ -165,20 +166,114 @@ describe("API 1 authentication client", () => {
     expect((init.headers as Headers).get("X-CSRF-Token")).toBe("csrf-token");
   });
 
-  it("requests construction and deployment orders", async () => {
+  it("requests construction and deployment orders with strict payload", async () => {
     installSessionStorage();
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(session, 200, { "X-CSRF-Token": "csrf-token" }))
-      .mockResolvedValueOnce(jsonResponse({ solicitud_id: "req-1", sitio_id: "s-1", revision_esperada: 1, estado: "PENDIENTE", creado_en: "2026-11-10T00:00:00Z" }))
-      .mockResolvedValueOnce(jsonResponse({ orden_id: "dep-1", sitio_id: "s-1", revision_sitio: 1, estado: "PENDIENTE", creado_en: "2026-11-10T00:00:00Z" }));
+      .mockResolvedValueOnce(jsonResponse({ solicitud_id: "req-1", sitio_id: "s-1", revision_sitio: 1, estado: "PENDIENTE", creado_en: "2026-11-10T00:00:00Z" }))
+      .mockResolvedValueOnce(jsonResponse({ orden_id: "dep-1", solicitud_id: "req-1", sitio_id: "s-1", revision_sitio: 1, estado: "PENDIENTE", creado_en: "2026-11-10T00:00:00Z" }));
     vi.stubGlobal("fetch", fetchMock);
 
     await login("admin@example.test", "password");
     const build = await requestConstruction("s-1", 1);
     expect(build.solicitud_id).toBe("req-1");
 
-    const deploy = await requestDeployment("s-1", 1, "art-1");
+    const deploy = await requestDeployment("s-1", "req-1", 1, "c0ffee00-1111-4000-8000-000000000000");
     expect(deploy.orden_id).toBe("dep-1");
+
+    // Validar contrato estricto de requestDeployment
+    const deployCall = fetchMock.mock.calls[2];
+    expect(deployCall?.[0]).toBe("http://127.0.0.1:8000/sitios/s-1/despliegues");
+    const deployInit = deployCall?.[1] as RequestInit;
+    expect(deployInit.method).toBe("POST");
+    expect((deployInit.headers as Headers).get("Idempotency-Key")).toBe("c0ffee00-1111-4000-8000-000000000000");
+    expect((deployInit.headers as Headers).get("X-CSRF-Token")).toBe("csrf-token");
+
+    const parsedBody = JSON.parse(deployInit.body as string);
+    expect(parsedBody).toEqual({
+      solicitud_id: "req-1",
+      revision_sitio: 1,
+    });
+    // Garantizar que no se envíe artefacto_id ni campos no admitidos por Pydantic extra="forbid"
+    expect(parsedBody).not.toHaveProperty("artefacto_id");
+  });
+
+  describe("Idempotency key generation and enforcement", () => {
+    it("generates compliant UUIDv4 format using crypto.randomUUID", () => {
+      const key1 = generateIdempotencyKey();
+      const key2 = generateIdempotencyKey();
+      const uuidv4Regex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+      expect(key1).toMatch(uuidv4Regex);
+      expect(key2).toMatch(uuidv4Regex);
+      expect(key1).not.toBe(key2);
+      expect(key1).not.toBe("00000000-0000-4000-8000-000000000000");
+    });
+
+    it("falls back to crypto.getRandomValues when crypto.randomUUID is not present", () => {
+      const originalCrypto = globalThis.crypto;
+      const fakeCrypto = {
+        getRandomValues: (buffer: Uint8Array) => originalCrypto.getRandomValues(buffer),
+      } as Crypto;
+
+      Object.defineProperty(globalThis, "crypto", {
+        configurable: true,
+        value: fakeCrypto,
+      });
+
+      try {
+        const key = generateIdempotencyKey();
+        const uuidv4Regex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+        expect(key).toMatch(uuidv4Regex);
+        expect(key).not.toBe("00000000-0000-4000-8000-000000000000");
+      } finally {
+        Object.defineProperty(globalThis, "crypto", {
+          configurable: true,
+          value: originalCrypto,
+        });
+      }
+    });
+
+    it("throws a controlled error when cryptographic API is unavailable", () => {
+      const originalCrypto = globalThis.crypto;
+      Object.defineProperty(globalThis, "crypto", {
+        configurable: true,
+        value: undefined,
+      });
+
+      try {
+        expect(() => generateIdempotencyKey()).toThrow(/entorno criptográfico no disponible/i);
+      } finally {
+        Object.defineProperty(globalThis, "crypto", {
+          configurable: true,
+          value: originalCrypto,
+        });
+      }
+    });
+
+    it("generates unique idempotency keys across independent requestDeployment calls when none is provided", async () => {
+      installSessionStorage();
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce(jsonResponse(session, 200, { "X-CSRF-Token": "csrf-token" }))
+        .mockResolvedValueOnce(jsonResponse({ orden_id: "dep-1", solicitud_id: "req-1", sitio_id: "s-1", revision_sitio: 1, estado: "PENDIENTE" }))
+        .mockResolvedValueOnce(jsonResponse({ orden_id: "dep-2", solicitud_id: "req-2", sitio_id: "s-1", revision_sitio: 2, estado: "PENDIENTE" }));
+      vi.stubGlobal("fetch", fetchMock);
+
+      await login("admin@example.test", "password");
+      await requestDeployment("s-1", "req-1", 1);
+      await requestDeployment("s-1", "req-2", 2);
+
+      const call1Header = (fetchMock.mock.calls[1][1] as RequestInit).headers as Headers;
+      const call2Header = (fetchMock.mock.calls[2][1] as RequestInit).headers as Headers;
+
+      const key1 = call1Header.get("Idempotency-Key");
+      const key2 = call2Header.get("Idempotency-Key");
+
+      expect(key1).toBeTruthy();
+      expect(key2).toBeTruthy();
+      expect(key1).not.toBe(key2);
+      expect(key1).not.toBe("00000000-0000-4000-8000-000000000000");
+    });
   });
 
   it("fetches activity logs with pagination and filters", async () => {
