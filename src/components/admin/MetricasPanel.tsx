@@ -79,7 +79,7 @@ export function MetricasPanel() {
     if (offlineMode) {
       const now = new Date();
       const cutoffDate = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
-      const isBlogDev = siteId === PREVIEW_SITES[0].sitio_id;
+      const isBlogDev = siteId === "32ccad9c-7664-49b9-9b74-c06c6cca03e7" || siteId === PREVIEW_SITES[0].sitio_id || sites.find((s) => s.sitio_id === siteId)?.slug === "blogdev";
       const baseMetrics = isBlogDev ? PREVIEW_METRICS_BLOGDEV : PREVIEW_METRICS_LANDING;
 
       // Filtrar métricas por ventana de días
@@ -110,7 +110,7 @@ export function MetricasPanel() {
           setErrorMessage("No tienes permisos suficientes para consultar las métricas de este sitio.");
         } else if (err.status === 502 || err.status === 503 || err.status === 504) {
           setOfflineMode(true);
-          const isBlogDev = siteId === PREVIEW_SITES[0].sitio_id;
+          const isBlogDev = siteId === "32ccad9c-7664-49b9-9b74-c06c6cca03e7" || siteId === PREVIEW_SITES[0].sitio_id || sites.find((s) => s.sitio_id === siteId)?.slug === "blogdev";
           setMetrics(isBlogDev ? PREVIEW_METRICS_BLOGDEV : PREVIEW_METRICS_LANDING);
         } else {
           setErrorMessage(err.message || "Error al consultar las métricas del sitio.");
@@ -118,7 +118,7 @@ export function MetricasPanel() {
       } else {
         // Fallback local en caso de desconexión
         setOfflineMode(true);
-        const isBlogDev = siteId === PREVIEW_SITES[0].sitio_id;
+        const isBlogDev = siteId === "32ccad9c-7664-49b9-9b74-c06c6cca03e7" || siteId === PREVIEW_SITES[0].sitio_id || sites.find((s) => s.sitio_id === siteId)?.slug === "blogdev";
         setMetrics(isBlogDev ? PREVIEW_METRICS_BLOGDEV : PREVIEW_METRICS_LANDING);
       }
     } finally {

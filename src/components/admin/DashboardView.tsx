@@ -1,9 +1,20 @@
 import { useEffect, useState } from "react";
-import { getSession, fetchActivities, fetchSiteMetrics, type AdminSession, type ActividadItem } from "../../lib/api1";
+import {
+  getSession,
+  fetchActivities,
+  fetchSiteMetrics,
+  listSites,
+  listPublications,
+  listCategories,
+  type AdminSession,
+  type ActividadItem,
+} from "../../lib/api1";
 
 interface DashboardViewProps {
   initialDateString: string;
 }
+
+export const OFFICIAL_BLOGDEV_UUID = "32ccad9c-7664-49b9-9b74-c06c6cca03e7";
 
 export function DashboardView({ initialDateString }: DashboardViewProps) {
   const [session, setSession] = useState<AdminSession | null>(null);
@@ -11,11 +22,21 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
   const [activities, setActivities] = useState<ActividadItem[]>([]);
   const [activitiesLoading, setActivitiesLoading] = useState(false);
   const [activitiesError, setActivitiesError] = useState<string | null>(null);
+
+  // KPIs dinámicos reales desde API 1
+  const [publishedCount, setPublishedCount] = useState<number | null>(null);
+  const [draftsCount, setDraftsCount] = useState<number | null>(null);
+  const [categoriesCount, setCategoriesCount] = useState<number | null>(null);
   const [monthlyVisits, setMonthlyVisits] = useState<number | null>(null);
+  const [countsLoading, setCountsLoading] = useState(true);
+  const [countsError, setCountsError] = useState<string | null>(null);
+  const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
     setActivitiesLoading(true);
+    setCountsLoading(true);
+
     getSession()
       .then((sess) => {
         if (mounted) setSession(sess);
@@ -39,14 +60,91 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
         }
       });
 
-    fetchSiteMetrics("d3b07384-d113-4b6e-9024-5d8f92b77a01")
-      .then((res) => {
+    // Resolución dinámica del sitio activo BlogDev y carga de conteos reales
+    listSites()
+      .then(async (sitesRes) => {
         if (!mounted) return;
-        const totalViews = res.metricas.reduce((acc, m) => acc + (m.page_views ?? 0), 0);
-        setMonthlyVisits(totalViews > 0 ? totalViews : null);
+        const items = sitesRes.items || [];
+        const found =
+          items.find(
+            (s) =>
+              s.slug === "blogdev" ||
+              s.sitio_id === OFFICIAL_BLOGDEV_UUID ||
+              s.editorial_habilitado
+          ) ??
+          items[0] ??
+          null;
+
+        
+
+        if (!found) {
+          setCountsLoading(false);
+          setCountsError("No se encontraron sitios activos");
+          return;
+        }
+
+        const siteId = found.sitio_id;
+
+        // Consultas en paralelo para publicaciones, categorías y métricas reales
+        const [pubRes, catRes, metricsRes] = await Promise.allSettled([
+          listPublications(siteId),
+          listCategories(siteId),
+          fetchSiteMetrics(siteId),
+        ]);
+
+        if (!mounted) return;
+
+        let hasAnyData = false;
+
+        // Procesar publicaciones y borradores reales
+        if (pubRes.status === "fulfilled") {
+          hasAnyData = true;
+          const pubs = pubRes.value.items || [];
+          const published = pubs.filter((p) => p.estado === "PUBLICADA").length;
+          const drafts = pubs.filter((p) => p.estado === "BORRADOR").length;
+          setPublishedCount(published);
+          setDraftsCount(drafts);
+        } else {
+          setPublishedCount(null);
+          setDraftsCount(null);
+        }
+
+        // Procesar categorías reales
+        if (catRes.status === "fulfilled") {
+          hasAnyData = true;
+          setCategoriesCount((catRes.value.items || []).length);
+        } else {
+          setCategoriesCount(null);
+        }
+
+        // Procesar visitas de métricas reales
+        if (metricsRes.status === "fulfilled") {
+          const metricas = metricsRes.value.metricas || [];
+          const totalViews = metricas.reduce((acc, m) => acc + (m.page_views ?? 0), 0);
+          setMonthlyVisits(totalViews);
+        } else {
+          setMonthlyVisits(null);
+        }
+
+        if (!hasAnyData) {
+          setCountsError("Servidor en reposo");
+        } else {
+          setCountsError(null);
+        }
+
+        setCountsLoading(false);
       })
       .catch(() => {
-        // En reposo o sin datos, permanece en null ('—')
+        if (!mounted) return;
+        setCountsLoading(false);
+        setPublishedCount(null);
+        setDraftsCount(null);
+        setCategoriesCount(null);
+        setMonthlyVisits(null);
+        setCountsError("Servidor en reposo");
+        setOfflineNotice(
+          "El backend en AWS EC2 se encuentra en reposo. Los indicadores se actualizarán cuando el servicio esté activo."
+        );
       });
 
     return () => {
@@ -55,7 +153,8 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
   }, []);
 
   // Mapeo amigable de acciones en español
-  const formatAction = (action: string) => {
+  const formatAction = (action?: string) => {
+    if (!action) return "Operación editorial";
     const map: Record<string, string> = {
       BORRADOR_CREADO: "Borrador creado",
       BORRADOR_ACTUALIZADO: "Borrador editado",
@@ -116,12 +215,33 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
             Gestiona, edita y publica el contenido de tus sitios web independientes.
           </p>
         </div>
+        {offlineNotice && (
+          <div
+            role="status"
+            className="dashboard-offline-banner"
+            style={{
+              background: "#F8FAFC",
+              border: "1px solid #CBD5E1",
+              borderRadius: "var(--radius-control)",
+              padding: "0.75rem 1rem",
+              marginTop: "1rem",
+              color: "#475569",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.5rem",
+              fontSize: "0.8125rem",
+            }}
+          >
+            <span aria-hidden="true">ℹ️</span>
+            <span>{offlineNotice}</span>
+          </div>
+        )}
       </section>
 
       {/* 2. BANDA DE 4 INDICADORES (Superficie blanca compartida con divisores verticales finos) */}
       <section className="kpi-strip" aria-label="Indicadores clave">
         {/* KPI 1: Publicaciones */}
-        <div className="kpi-cell">
+        <div className="kpi-cell" data-testid="kpi-publicaciones">
           <div className="kpi-cell__header">
             <span className="kpi-label">Publicaciones</span>
             <span className="kpi-icon" aria-hidden="true">
@@ -132,15 +252,23 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
             </span>
           </div>
           <div className="kpi-cell__value-wrapper">
-            <span className="kpi-value">—</span>
+            <span className="kpi-value" data-testid="kpi-publicaciones-valor">
+              {countsLoading ? "…" : publishedCount !== null ? publishedCount : "—"}
+            </span>
           </div>
           <div className="kpi-cell__footer">
-            <span className="kpi-status-tag">Servidor en reposo</span>
+            <span className="kpi-status-tag">
+              {countsLoading
+                ? "Consultando API..."
+                : countsError
+                ? "Servidor en reposo"
+                : "Artículos publicados"}
+            </span>
           </div>
         </div>
 
         {/* KPI 2: Borradores */}
-        <div className="kpi-cell">
+        <div className="kpi-cell" data-testid="kpi-borradores">
           <div className="kpi-cell__header">
             <span className="kpi-label">Borradores</span>
             <span className="kpi-icon" aria-hidden="true">
@@ -151,15 +279,23 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
             </span>
           </div>
           <div className="kpi-cell__value-wrapper">
-            <span className="kpi-value">—</span>
+            <span className="kpi-value" data-testid="kpi-borradores-valor">
+              {countsLoading ? "…" : draftsCount !== null ? draftsCount : "—"}
+            </span>
           </div>
           <div className="kpi-cell__footer">
-            <span className="kpi-status-tag">Flujo editorial</span>
+            <span className="kpi-status-tag">
+              {countsLoading
+                ? "Consultando API..."
+                : countsError
+                ? "Servidor en reposo"
+                : "Flujo editorial"}
+            </span>
           </div>
         </div>
 
         {/* KPI 3: Categorías */}
-        <div className="kpi-cell">
+        <div className="kpi-cell" data-testid="kpi-categorias">
           <div className="kpi-cell__header">
             <span className="kpi-label">Categorías</span>
             <span className="kpi-icon" aria-hidden="true">
@@ -170,15 +306,23 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
             </span>
           </div>
           <div className="kpi-cell__value-wrapper">
-            <span className="kpi-value">—</span>
+            <span className="kpi-value" data-testid="kpi-categorias-valor">
+              {countsLoading ? "…" : categoriesCount !== null ? categoriesCount : "—"}
+            </span>
           </div>
           <div className="kpi-cell__footer">
-            <span className="kpi-status-tag">Taxonomía</span>
+            <span className="kpi-status-tag">
+              {countsLoading
+                ? "Consultando API..."
+                : countsError
+                ? "Servidor en reposo"
+                : "Taxonomía"}
+            </span>
           </div>
         </div>
 
         {/* KPI 4: Visitas (30 días) */}
-        <div className="kpi-cell kpi-cell--last">
+        <div className="kpi-cell kpi-cell--last" data-testid="kpi-visitas">
           <div className="kpi-cell__header">
             <span className="kpi-label">Visitas (30 días)</span>
             <span className="kpi-icon" aria-hidden="true">
@@ -190,10 +334,18 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
             </span>
           </div>
           <div className="kpi-cell__value-wrapper">
-            <span className="kpi-value">{monthlyVisits !== null ? monthlyVisits.toLocaleString("es-MX") : "—"}</span>
+            <span className="kpi-value" data-testid="kpi-visitas-valor">
+              {countsLoading ? "…" : monthlyVisits !== null ? monthlyVisits.toLocaleString("es-MX") : "—"}
+            </span>
           </div>
           <div className="kpi-cell__footer">
-            <span className="kpi-status-tag">GA4 + Search Console</span>
+            <span className="kpi-status-tag">
+              {countsLoading
+                ? "Consultando API..."
+                : monthlyVisits !== null
+                ? "GA4 + Search Console"
+                : "Servidor en reposo"}
+            </span>
           </div>
         </div>
       </section>

@@ -45,6 +45,7 @@ export function PrevisualizacionManager() {
   const [previewHtml, setPreviewHtml] = useState<string>("");
   const [previewLoading, setPreviewLoading] = useState<boolean>(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [isLocalFallback, setIsLocalFallback] = useState<boolean>(false);
   const [viewport, setViewport] = useState<ViewportMode>("desktop");
   const [copiedId, setCopiedId] = useState<boolean>(false);
 
@@ -184,6 +185,7 @@ export function PrevisualizacionManager() {
     if (offlineMode) {
       const html = renderLocalPreviewHtml(pub, PREVIEW_STANDARD_TEMPLATE);
       setPreviewHtml(html);
+      setIsLocalFallback(true);
       setPreviewLoading(false);
       return;
     }
@@ -191,6 +193,7 @@ export function PrevisualizacionManager() {
     fetchPublicationPreviewHtml(pub.publicacion_id)
       .then((html) => {
         setPreviewHtml(html);
+        setIsLocalFallback(false);
         setPreviewLoading(false);
       })
       .catch((err: unknown) => {
@@ -212,8 +215,9 @@ export function PrevisualizacionManager() {
             return;
           }
         }
-        // Fallback local seguro
+        // Fallback local seguro (marcado explícitamente como contingencia simulada)
         setPreviewHtml(renderLocalPreviewHtml(pub, PREVIEW_STANDARD_TEMPLATE));
+        setIsLocalFallback(true);
         setPreviewLoading(false);
       });
   };
@@ -645,6 +649,24 @@ export function PrevisualizacionManager() {
                         {selectedCategory && (
                           <span style={{ fontSize: "0.75rem", background: "var(--bg-secondary)", padding: "0.2rem 0.5rem", borderRadius: "4px", color: "var(--text-secondary)" }}>
                             📁 {selectedCategory.nombre}
+                          </span>
+                        )}
+
+                        {(isLocalFallback || offlineMode) && (
+                          <span
+                            role="status"
+                            data-testid="local-fallback-badge"
+                            style={{
+                              fontSize: "0.75rem",
+                              background: "#FEF3C7",
+                              color: "#92400E",
+                              padding: "0.2rem 0.55rem",
+                              borderRadius: "4px",
+                              border: "1px solid #FCD34D",
+                              fontWeight: 700,
+                            }}
+                          >
+                            ⚠️ Previsualización simulada localmente
                           </span>
                         )}
                       </div>
