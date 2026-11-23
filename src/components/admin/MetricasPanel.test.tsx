@@ -315,4 +315,39 @@ describe("MetricasPanel Component Integration", () => {
       expect(screen.getByText(/registros de ejemplo para previsualización local/i)).toBeDefined();
     });
   });
+
+  it("selects BlogDev even when API 1 returns another site first in the list", async () => {
+    const reversedSites: api1.Sitio[] = [
+      {
+        sitio_id: "e4c18495-e224-4c7f-a135-6e9f03c88b02",
+        nombre: "Landing Profesional",
+        slug: "landing-profesional",
+        editorial_habilitado: false,
+        revision_actual: 2,
+      },
+      {
+        sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+        nombre: "BlogDev",
+        slug: "blogdev",
+        editorial_habilitado: true,
+        revision_actual: 14,
+      },
+    ];
+
+    vi.mocked(api1.listSites).mockResolvedValueOnce({ items: reversedSites });
+
+    render(<MetricasPanel />);
+
+    await waitFor(() => {
+      expect(api1.listSites).toHaveBeenCalled();
+      expect(api1.fetchSiteMetrics).toHaveBeenCalledWith(
+        "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+        expect.any(String),
+        expect.any(String)
+      );
+    });
+
+    const select = screen.getByLabelText(/sitio seleccionado/i) as HTMLSelectElement;
+    expect(select.value).toBe("d3b07384-d113-4b6e-9024-5d8f92b77a01");
+  });
 });

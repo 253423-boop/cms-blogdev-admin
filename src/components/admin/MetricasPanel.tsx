@@ -47,7 +47,10 @@ export function MetricasPanel() {
         if (!active) return;
         setSites(res.items);
         if (res.items.length > 0) {
-          const matched = res.items.find((s) => s.sitio_id === initialSiteParam) ?? res.items[0];
+          const matched =
+            res.items.find((s) => s.sitio_id === initialSiteParam || s.slug === initialSiteParam) ??
+            res.items.find((s) => s.slug === "blogdev" || s.sitio_id === "32ccad9c-7664-49b9-9b74-c06c6cca03e7") ??
+            res.items[0];
           setSelectedSiteId(matched.sitio_id);
         }
       })
@@ -55,7 +58,10 @@ export function MetricasPanel() {
         if (!active) return;
         setOfflineMode(true);
         setSites(PREVIEW_SITES);
-        const matched = PREVIEW_SITES.find((s) => s.sitio_id === initialSiteParam) ?? PREVIEW_SITES[0];
+        const matched =
+          PREVIEW_SITES.find((s) => s.sitio_id === initialSiteParam || s.slug === initialSiteParam) ??
+          PREVIEW_SITES.find((s) => s.slug === "blogdev" || s.sitio_id === "32ccad9c-7664-49b9-9b74-c06c6cca03e7") ??
+          PREVIEW_SITES[0];
         setSelectedSiteId(matched.sitio_id);
       })
       .finally(() => {
@@ -455,7 +461,12 @@ export function MetricasPanel() {
             </div>
 
             <div style={{ padding: "0.75rem 0.5rem", background: "var(--bg-secondary)", borderRadius: "var(--radius-control)" }}>
-              <span style={{ display: "block", fontSize: "0.75rem", color: "var(--text-muted)", marginBottom: "0.25rem" }}>Usuarios</span>
+              <span
+                style={{ display: "block", fontSize: "0.75rem", color: "var(--text-muted)", marginBottom: "0.25rem" }}
+                title="Suma acumulada de usuarios activos diarios del período (métrica no aditiva entre días)"
+              >
+                Usuarios Activos (Diarios)
+              </span>
               <strong style={{ fontSize: "1.45rem", fontFamily: "var(--font-serif)", color: "var(--text-primary)" }}>
                 {loadingMetrics ? "..." : kpis.hasGa4 ? kpis.totalUsers.toLocaleString("es-MX") : "—"}
               </strong>
