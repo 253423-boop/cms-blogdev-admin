@@ -96,10 +96,20 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
 
         let hasAnyData = false;
 
-        // Procesar publicaciones y borradores reales
+        // Procesar publicaciones y borradores reales (excluyendo registros técnicos de prueba)
         if (pubRes.status === "fulfilled") {
           hasAnyData = true;
-          const pubs = pubRes.value.items || [];
+          const pubs = (pubRes.value.items || []).filter((p) => {
+            const t = (p.titulo || "").toLowerCase();
+            const s = (p.slug || "").toLowerCase();
+            return (
+              !t.includes("staging") &&
+              !t.includes("e2e") &&
+              !t.includes("prueba") &&
+              !s.includes("staging") &&
+              !s.includes("e2e")
+            );
+          });
           const published = pubs.filter((p) => p.estado === "PUBLICADA").length;
           const drafts = pubs.filter((p) => p.estado === "BORRADOR").length;
           setPublishedCount(published);
@@ -158,10 +168,10 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
     const map: Record<string, string> = {
       BORRADOR_CREADO: "Borrador creado",
       BORRADOR_ACTUALIZADO: "Borrador editado",
-      PUBLICACION_CREADA: "Publicación creada",
-      PUBLICACION_ACTUALIZADA: "Publicación editada",
-      PUBLICACION_PUBLICADA: "Publicación publicada",
-      PUBLICACION_ARCHIVADA: "Publicación archivada",
+      PUBLICACION_CREADA: "Artículo creado",
+      PUBLICACION_ACTUALIZADA: "Artículo editado",
+      PUBLICACION_PUBLICADA: "Artículo publicado",
+      PUBLICACION_ARCHIVADA: "Artículo archivado",
       CATEGORIA_CREADA: "Categoría creada",
       CATEGORIA_ACTUALIZADA: "Categoría editada",
       CATEGORIA_ELIMINADA: "Categoría eliminada",
@@ -211,9 +221,7 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
             {initialDateString}
           </time>
           <h1 className="welcome-title">Bienvenida, {getUserDisplayName()}</h1>
-          <p className="welcome-desc">
-            Bienvenida, Ivanna. Gestiona el contenido de tu BlogDev personal de forma sencilla y rápida.
-          </p>
+          <p className="welcome-desc">Gestiona el contenido de tus sitios web.</p>
         </div>
         {offlineNotice && (
           <div
@@ -357,9 +365,7 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
           <header className="activity-card__header">
             <div>
               <h2 className="activity-card__title">Última actividad</h2>
-              <p className="activity-card__subtitle">Registro cronológico de operaciones y publicaciones</p>
             </div>
-            <span className="activity-card__tag">Registro de eventos</span>
           </header>
 
           <div className="activity-card__body">
@@ -432,12 +438,11 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
         <aside className="quick-actions-card" aria-label="Acciones rápidas">
           <header className="quick-actions-card__header">
             <h2 className="quick-actions-card__title">Acciones rápidas</h2>
-            <p className="quick-actions-card__subtitle">Accesos directos editoriales</p>
           </header>
 
           <div className="quick-actions-card__list">
-            {/* 1. Redactar publicación */}
-            <a className="qa-btn qa-btn--primary" href="/panel/publicaciones/?action=new">
+            {/* 1. Nueva publicación */}
+            <a className="qa-btn qa-btn--primary" href="/panel/publicaciones/?action=new" aria-label="Redactar publicación">
               <span className="qa-btn__icon-box qa-btn__icon-box--primary" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="12" y1="5" x2="12" y2="19" />
@@ -445,13 +450,13 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
                 </svg>
               </span>
               <div className="qa-btn__text">
-                <span className="qa-btn__title">Redactar publicación</span>
+                <span className="qa-btn__title">Nueva publicación</span>
                 <span className="qa-btn__desc">Crear y redactar artículo</span>
               </div>
             </a>
 
-            {/* 2. Ver mis borradores */}
-            <a className="qa-btn qa-btn--secondary" href="/panel/borradores/">
+            {/* 2. Ver borradores */}
+            <a className="qa-btn qa-btn--secondary" href="/panel/borradores/" aria-label="Ver mis borradores">
               <span className="qa-btn__icon-box" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 20h9" />
@@ -459,8 +464,8 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
                 </svg>
               </span>
               <div className="qa-btn__text">
-                <span className="qa-btn__title">Ver mis borradores</span>
-                <span className="qa-btn__desc">Revisar borradores guardados</span>
+                <span className="qa-btn__title">Ver borradores</span>
+                <span className="qa-btn__desc">Artículos en preparación</span>
               </div>
             </a>
 
@@ -474,11 +479,11 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
               </span>
               <div className="qa-btn__text">
                 <span className="qa-btn__title">Nueva categoría</span>
-                <span className="qa-btn__desc">Organizar temas y categorías</span>
+                <span className="qa-btn__desc">Organizar temas</span>
               </div>
             </a>
 
-            {/* 4. Visitar BlogDev en internet */}
+            {/* 4. Visitar BlogDev */}
             <a
               className="qa-btn qa-btn--secondary"
               href="https://blogdev-ivanna.vercel.app/"
@@ -493,8 +498,8 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
                 </svg>
               </span>
               <div className="qa-btn__text">
-                <span className="qa-btn__title">Visitar BlogDev ↗</span>
-                <span className="qa-btn__desc">Ver sitio web publicado</span>
+                <span className="qa-btn__title">Visitar BlogDev</span>
+                <span className="qa-btn__desc">Abrir sitio en producción ↗</span>
               </div>
             </a>
           </div>

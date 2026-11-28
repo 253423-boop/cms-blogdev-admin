@@ -85,9 +85,6 @@ export function CategoryDeleteModal({
           </div>
           <div>
             <h3 id="delete-cat-title">¿Eliminar categoría?</h3>
-            <p style={{ fontSize: "0.825rem", color: "var(--text-muted)", margin: "0.15rem 0 0" }}>
-              Revisión esperada: <strong>v{category.revision_categoria}</strong>
-            </p>
           </div>
         </div>
 
@@ -112,11 +109,10 @@ export function CategoryDeleteModal({
               gap: "0.35rem",
             }}
           >
-            <strong>⚠️ Bloqueo por integridad referencial</strong>
+            <strong>⚠️ Categoría en uso</strong>
             <span>
               Esta categoría tiene <strong>{associatedCount} publicación(es)</strong> asignada(s).
-              La API editorial rechaza la eliminación de taxonomías con artículos asociados para prevenir
-              enlaces rotos e inconsistencias.
+              Para poder eliminarla, primero reasigna o elimina los artículos asociados para evitar enlaces rotos.
             </span>
           </div>
         ) : (

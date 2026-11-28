@@ -18,7 +18,7 @@ import {
   PREVIEW_SITES,
   sanitizeEditorialHtml,
 } from "./editorial/editorial-shared";
-import { PublicationFormModal } from "./editorial/PublicationFormModal";
+import { PublicationEditor } from "./editorial/PublicationEditor";
 import { PublicationPreviewModal } from "./editorial/PublicationPreviewModal";
 import { PublicationPublishModal } from "./editorial/PublicationPublishModal";
 import "./editorial/editorial.css";
@@ -65,6 +65,10 @@ export function PublicacionesManager() {
     const searchParams = new URLSearchParams(window.location.search);
     const urlSiteId = searchParams.get("sitio_id");
     const autoNew = searchParams.get("action") === "new";
+    const urlQuery = searchParams.get("q");
+    if (urlQuery) {
+      setSearchQuery(urlQuery);
+    }
 
     listSites()
       .then((res) => {
@@ -269,21 +273,56 @@ export function PublicacionesManager() {
     return filteredPublications.slice(start, start + pageSize);
   }, [filteredPublications, currentPage, pageSize]);
 
-  // Contadores por estado
+  // Contadores por estado (calculados sobre publicaciones visibles sin contaminar con pruebas técnicas)
+  const visibleBasePublications = useMemo(() => {
+    return showTestPosts ? publications : publications.filter((p) => !isTestPost(p.slug));
+  }, [publications, showTestPosts]);
+
   const statusCounts = useMemo(() => {
     return {
-      TODAS: publications.length,
-      BORRADOR: publications.filter((p) => p.estado === "BORRADOR").length,
-      PUBLICADA: publications.filter((p) => p.estado === "PUBLICADA").length,
-      ARCHIVADA: publications.filter((p) => p.estado === "ARCHIVADA").length,
+      TODAS: visibleBasePublications.length,
+      BORRADOR: visibleBasePublications.filter((p) => p.estado === "BORRADOR").length,
+      PUBLICADA: visibleBasePublications.filter((p) => p.estado === "PUBLICADA").length,
+      ARCHIVADA: visibleBasePublications.filter((p) => p.estado === "ARCHIVADA").length,
     };
-  }, [publications]);
+  }, [visibleBasePublications]);
 
   const getCategoryName = (catId?: string | null) => {
     if (!catId) return "Sin categoría";
     const cat = categories.find((c) => c.categoria_id === catId);
     return cat ? cat.nombre : "Sin categoría";
   };
+
+  if (createModalOpen) {
+    return (
+      <PublicationEditor
+        site={currentSite}
+        categories={categories}
+        offlineMode={offlineMode}
+        onBack={() => setCreateModalOpen(false)}
+        onSuccess={(saved, msg) => {
+          setCreateModalOpen(false);
+          handleFormSuccess(saved, msg);
+        }}
+      />
+    );
+  }
+
+  if (editingPub) {
+    return (
+      <PublicationEditor
+        publication={editingPub}
+        site={currentSite}
+        categories={categories}
+        offlineMode={offlineMode}
+        onBack={() => setEditingPub(null)}
+        onSuccess={(saved, msg) => {
+          setEditingPub(null);
+          handleFormSuccess(saved, msg);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="pub-module">
@@ -538,7 +577,7 @@ export function PublicacionesManager() {
                           <span className="status-dot" aria-hidden="true" />
                           {isDraft ? "Borrador" : isPublished ? "Publicada" : "Archivada"}
                         </span>
-                        {isPublished && (
+                        {isPublished && !isTestPost(pub.slug) && (
                           <a
                             href={`https://blogdev-ivanna.vercel.app/${pub.slug}/`}
                             target="_blank"
@@ -679,32 +718,6 @@ export function PublicacionesManager() {
           </div>
         )}
       </div>
-
-      {/* MODAL REUTILIZADO DE CREACIÓN Y EDICIÓN */}
-      <PublicationFormModal
-        isOpen={createModalOpen}
-        mode="create"
-        site={currentSite}
-        categories={categories}
-        offlineMode={offlineMode}
-        titleOverride="Nueva publicación"
-        onClose={() => setCreateModalOpen(false)}
-        onSuccess={handleFormSuccess}
-        onOpenPreview={(p) => setPreviewPub(p)}
-      />
-
-      <PublicationFormModal
-        isOpen={Boolean(editingPub)}
-        mode="edit"
-        site={currentSite}
-        categories={categories}
-        publication={editingPub}
-        offlineMode={offlineMode}
-        titleOverride={`Editar: ${editingPub?.titulo || 'Sin título'}`}
-        onClose={() => setEditingPub(null)}
-        onSuccess={handleFormSuccess}
-        onOpenPreview={(p) => setPreviewPub(p)}
-      />
 
       {/* MODAL REUTILIZADO DE PREVISUALIZACIÓN */}
       <PublicationPreviewModal

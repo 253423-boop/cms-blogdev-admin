@@ -207,10 +207,7 @@ export function SiteDetailModal({ isOpen, site, onClose }: SiteDetailModalProps)
                   <strong>Gestión Editorial Habilitada (BlogDev)</strong>
                 </div>
                 <p style={{ margin: 0, fontSize: "0.825rem", lineHeight: 1.5 }}>
-                  Este sitio permite administrar publicaciones, borradores y categorías. Cualquier
-                  mutación incrementa automáticamente la revisión del sitio (actual: v
-                  {site.revision_actual}), habilitando la compilación incremental en Astro SSG y su
-                  posterior despliegue a Vercel.
+                  Este sitio permite administrar publicaciones, borradores y categorías. Al publicar o actualizar un artículo, el sistema genera automáticamente las páginas estáticas y actualiza el sitio en Internet.
                 </p>
               </div>
             ) : (
@@ -244,11 +241,7 @@ export function SiteDetailModal({ isOpen, site, onClose }: SiteDetailModalProps)
                   <strong>Edición Editorial Deshabilitada (Landing Profesional)</strong>
                 </div>
                 <p style={{ margin: 0, fontSize: "0.825rem", lineHeight: 1.5 }}>
-                  Este sitio está configurado como un portafolio profesional estático. Las peticiones
-                  de mutación editorial son rechazadas por API 1 con código HTTP 403 (
-                  <code>EDICION_DESHABILITADA</code>). Esto <strong>no significa</strong> que el sitio
-                  esté inactivo o fuera de línea: su infraestructura, analítica de métricas y
-                  despliegue en Vercel se encuentran totalmente operativos.
+                  Este sitio está configurado como un portafolio profesional estático independiente. No requiere gestión editorial de artículos ni categorías: esto no significa que el sitio esté inactivo, ya que su infraestructura, métricas y despliegue se encuentran totalmente operativos.
                 </p>
               </div>
             )}
@@ -358,9 +351,9 @@ export function SiteDetailModal({ isOpen, site, onClose }: SiteDetailModalProps)
                 className="site-module-link"
               >
                 <div className="site-module-link__left">
-                  <span className="site-module-link__title">Métricas y Analítica</span>
+                  <span className="site-module-link__title">Métricas</span>
                   <span className="site-module-link__desc">
-                    Tráfico de usuarios, sesiones y consultas de búsqueda (API 3)
+                    Visitas, usuarios y consultas de búsqueda en Google
                   </span>
                 </div>
                 <span className="site-module-link__arrow">→</span>
@@ -371,9 +364,9 @@ export function SiteDetailModal({ isOpen, site, onClose }: SiteDetailModalProps)
                 className="site-module-link"
               >
                 <div className="site-module-link__left">
-                  <span className="site-module-link__title">Construcción y Despliegue</span>
+                  <span className="site-module-link__title">Despliegue</span>
                   <span className="site-module-link__desc">
-                    Generación SSG con Docker (API 2) y publicación en Vercel
+                    Estado de compilación y publicación en Vercel
                   </span>
                 </div>
                 <span className="site-module-link__arrow">→</span>

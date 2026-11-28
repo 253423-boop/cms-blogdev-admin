@@ -15,7 +15,7 @@ import {
   PREVIEW_PUBLICATIONS,
   PREVIEW_SITES,
 } from "./editorial/editorial-shared";
-import { PublicationFormModal } from "./editorial/PublicationFormModal";
+import { PublicationEditor } from "./editorial/PublicationEditor";
 import { PublicationPreviewModal } from "./editorial/PublicationPreviewModal";
 import { PublicationPublishModal } from "./editorial/PublicationPublishModal";
 import "./editorial/editorial.css";
@@ -206,6 +206,39 @@ export function BorradoresManager() {
     return cat ? cat.nombre : "Sin categoría";
   };
 
+  if (createModalOpen) {
+    return (
+      <PublicationEditor
+        site={currentSite}
+        categories={categories}
+        offlineMode={offlineMode}
+        titleOverride="Nuevo borrador"
+        onBack={() => setCreateModalOpen(false)}
+        onSuccess={(saved, msg) => {
+          setCreateModalOpen(false);
+          handleFormSuccess(saved, msg);
+        }}
+      />
+    );
+  }
+
+  if (editingDraft) {
+    return (
+      <PublicationEditor
+        publication={editingDraft}
+        site={currentSite}
+        categories={categories}
+        offlineMode={offlineMode}
+        titleOverride={`Editar borrador: ${editingDraft?.titulo || 'Sin título'}`}
+        onBack={() => setEditingDraft(null)}
+        onSuccess={(saved, msg) => {
+          setEditingDraft(null);
+          handleFormSuccess(saved, msg);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="pub-module">
       {/* AVISO DE MODO DEMOSTRACIÓN / OFFLINE */}
@@ -374,7 +407,7 @@ export function BorradoresManager() {
                 <line x1="16" y1="17" x2="8" y2="17" />
               </svg>
             </div>
-            <h3>No hay borradores pendientes</h3>
+            <h3>No tienes borradores pendientes</h3>
             <p>
               {drafts.length === 0
                 ? "Tienes todas tus publicaciones al día. Puedes crear un nuevo borrador cuando quieras."
@@ -502,32 +535,6 @@ export function BorradoresManager() {
           </div>
         )}
       </div>
-
-      {/* FORMULARIO REUTILIZADO PARA CREAR Y EDITAR BORRADORES */}
-      <PublicationFormModal
-        isOpen={createModalOpen}
-        mode="create"
-        site={currentSite}
-        categories={categories}
-        offlineMode={offlineMode}
-        titleOverride="Nuevo borrador"
-        onClose={() => setCreateModalOpen(false)}
-        onSuccess={handleFormSuccess}
-        onOpenPreview={(p) => setPreviewDraft(p)}
-      />
-
-      <PublicationFormModal
-        isOpen={Boolean(editingDraft)}
-        mode="edit"
-        site={currentSite}
-        categories={categories}
-        publication={editingDraft}
-        offlineMode={offlineMode}
-        titleOverride={`Editar borrador: ${editingDraft?.titulo || 'Sin título'}`}
-        onClose={() => setEditingDraft(null)}
-        onSuccess={handleFormSuccess}
-        onOpenPreview={(p) => setPreviewDraft(p)}
-      />
 
       {/* PREVISUALIZACIÓN PRIVADA */}
       <PublicationPreviewModal

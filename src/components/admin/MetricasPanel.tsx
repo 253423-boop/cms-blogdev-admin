@@ -298,7 +298,7 @@ export function MetricasPanel() {
           </span>
           <div>
             <strong>Modo de demostración local activo.</strong> La instancia backend en AWS EC2 se encuentra en reposo.
-            Se muestran métricas analíticas simuladas para inspección visual sin consultar MongoDB Atlas ni APIs de Google.
+            Se muestran métricas analíticas simuladas para inspección visual sin consultar los servicios externos de Google.
           </div>
         </div>
       )}
@@ -411,10 +411,11 @@ export function MetricasPanel() {
               className="btn btn--primary"
               onClick={handleSync}
               disabled={syncing || !selectedSiteId}
+              aria-label="Sincronizar con Google"
               style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", padding: "0.45rem 0.9rem", fontSize: "0.85rem" }}
             >
               <span>{syncing ? "↻" : "⚡"}</span>
-              <span>{syncing ? "Sincronizando..." : "Sincronizar con Google"}</span>
+              <span>{syncing ? "Actualizando..." : "Actualizar métricas"}</span>
             </button>
           </div>
         </div>
@@ -660,9 +661,10 @@ export function MetricasPanel() {
             <div style={{ height: "180px", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: "0.85rem" }}>
               Cargando gráfica de búsqueda...
             </div>
-          ) : searchChartData.length === 0 ? (
-            <div style={{ height: "180px", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: "0.85rem" }}>
-              Sin datos de búsqueda en este periodo
+          ) : searchChartData.length === 0 || kpis.totalImpressions === 0 ? (
+            <div style={{ height: "180px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: "0.85rem", gap: "0.35rem" }}>
+              <p style={{ margin: 0, fontWeight: 600 }}>Sin datos de búsqueda en este período</p>
+              <p style={{ margin: 0, fontSize: "0.775rem" }}>Google Search Console registrará consultas cuando el sitio empiece a recibir impresiones orgánicas.</p>
             </div>
           ) : (
             <div style={{ width: "100%", height: "200px" }}>
@@ -748,7 +750,7 @@ export function MetricasPanel() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.75rem" }}>
           <div>
             <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "var(--text-primary)" }}>
-              Registro Diario de Métricas
+              Historial de métricas
             </h3>
             <p style={{ margin: "0.2rem 0 0", fontSize: "0.8rem", color: "var(--text-muted)" }}>
               {offlineMode

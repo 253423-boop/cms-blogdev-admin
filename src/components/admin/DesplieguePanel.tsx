@@ -965,7 +965,7 @@ export function DesplieguePanel({ pollingInterval = 2000 }: DesplieguePanelProps
         <div className="card-surface" style={{ padding: "1.25rem" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
             <span style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--brand)", fontWeight: 700 }}>
-              Fase 1 • Compilación Astro SSG (API 2)
+              Fase 1 • Generación del sitio web
             </span>
             <span
               style={{
@@ -996,10 +996,10 @@ export function DesplieguePanel({ pollingInterval = 2000 }: DesplieguePanelProps
           </div>
 
           <h3 style={{ margin: "0 0 0.5rem", fontSize: "1.15rem", fontFamily: "var(--font-serif)", color: "var(--text-primary)" }}>
-            Generación del Artefacto
+            Generación estática (Astro SSG)
           </h3>
           <p style={{ margin: "0 0 1rem", fontSize: "0.825rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
-            API 2 compila el contenido editorial mediante Astro SSG para producir un artefacto estático inmutable con checksum SHA-256.
+            El sistema compila tus artículos y páginas estáticas en HTML, CSS y assets listos para la web.
           </p>
 
           <details style={{ background: "var(--bg-secondary)", borderRadius: "var(--radius-control)", padding: "0.75rem 1rem", fontSize: "0.8rem", cursor: "pointer" }}>
@@ -1036,7 +1036,7 @@ export function DesplieguePanel({ pollingInterval = 2000 }: DesplieguePanelProps
         <div className="card-surface" style={{ padding: "1.25rem" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
             <span style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "#0369A1", fontWeight: 700 }}>
-              Fase 2 • Publicación en Vercel
+              Fase 2 • Publicación en Internet
             </span>
             <span
               style={{
@@ -1067,10 +1067,10 @@ export function DesplieguePanel({ pollingInterval = 2000 }: DesplieguePanelProps
           </div>
 
           <h3 style={{ margin: "0 0 0.5rem", fontSize: "1.15rem", fontFamily: "var(--font-serif)", color: "var(--text-primary)" }}>
-            Despliegue a Producción
+            Publicación en Vercel
           </h3>
           <p style={{ margin: "0 0 1rem", fontSize: "0.825rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
-            Promueve el artefacto validado hacia el entorno de Vercel y activa el tráfico hacia el dominio oficial.
+            Sube los archivos generados a la infraestructura de Vercel y actualiza el dominio público de tu sitio web.
           </p>
 
           <div style={{ marginBottom: "0.75rem", fontSize: "0.85rem" }}>

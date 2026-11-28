@@ -124,11 +124,16 @@ export function CategoriasManager() {
     }
   }, [selectedSiteId, offlineMode]);
 
-  // Mapa de conteo de publicaciones por categoría
+  const isTestPost = (slug?: string | null) => {
+    if (!slug) return false;
+    return slug.startsWith("staging-") || slug.startsWith("e2e-");
+  };
+
+  // Mapa de conteo de publicaciones por categoría (excluyendo pruebas técnicas automatizadas)
   const publicationCountMap = useMemo(() => {
     const map: Record<string, number> = {};
     for (const p of publications) {
-      if (p.categoria_id) {
+      if (p.categoria_id && !isTestPost(p.slug)) {
         map[p.categoria_id] = (map[p.categoria_id] || 0) + 1;
       }
     }

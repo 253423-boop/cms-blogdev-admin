@@ -67,7 +67,7 @@ const activeSection = sectionName ?? deriveSection(currentPath);
           </div>
 
           <div class="topbar__right">
-            <div class="topbar__search">
+            <form class="topbar__search" action="/panel/publicaciones/" method="get" role="search">
               <span class="topbar__search-icon" aria-hidden="true">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="11" cy="11" r="8" />
@@ -76,11 +76,12 @@ const activeSection = sectionName ?? deriveSection(currentPath);
               </span>
               <input
                 type="search"
+                name="q"
                 class="topbar__search-input"
-                placeholder="Buscar contenido, publicaciones..."
-                aria-label="Buscar en el panel"
+                placeholder="Buscar artículos..."
+                aria-label="Buscar artículos en el panel"
               />
-            </div>
+            </form>
 
             <div class="topbar__status-badge" id="topbar-server-badge" title="Estado de conectividad con AWS EC2">
               <span class="topbar__status-dot" id="topbar-server-dot" aria-hidden="true"></span>

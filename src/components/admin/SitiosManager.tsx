@@ -367,48 +367,27 @@ export function SitiosManager() {
                     </p>
                   )}
 
-                  {/* Matriz de Capacidades */}
+                  {/* Resumen del Sitio */}
                   <div style={{ marginTop: "0.25rem" }}>
-                    <span
-                      style={{
-                        fontSize: "0.725rem",
-                        fontWeight: 700,
-                        color: "var(--text-muted)",
-                        textTransform: "uppercase",
-                        letterSpacing: "0.05em",
-                        display: "block",
-                        marginBottom: "0.35rem",
-                      }}
-                    >
-                      Módulos Disponibles:
-                    </span>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem" }}>
-                      {isEditorial ? (
-                        <>
-                          <span className="pub-cat-tag">Publicaciones</span>
-                          <span className="pub-cat-tag">Borradores</span>
-                          <span className="pub-cat-tag">Categorías</span>
-                          <span className="pub-cat-tag">Plantilla</span>
-                          <span className="pub-cat-tag">Métricas</span>
-                          <span className="pub-cat-tag">Despliegue</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="pub-cat-tag">Métricas</span>
-                          <span className="pub-cat-tag">Despliegue</span>
-                          <span
-                            className="pub-cat-tag"
-                            style={{
-                              background: "transparent",
-                              border: "1px dashed var(--border)",
-                              color: "var(--text-muted)",
-                            }}
-                          >
-                            Sin gestión editorial
-                          </span>
-                        </>
-                      )}
-                    </div>
+                    <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
+                      {isEditorial
+                        ? "Sitio web personal con blog editorial activo, generación estática mediante Astro y publicación automática en Vercel."
+                        : "Portafolio profesional estático compilado a partir de plantillas HTML y CSS independientes."}
+                    </p>
+                    {!isEditorial && (
+                      <span
+                        className="pub-cat-tag"
+                        style={{
+                          marginTop: "0.4rem",
+                          display: "inline-block",
+                          background: "transparent",
+                          border: "1px dashed var(--border)",
+                          color: "var(--text-muted)",
+                        }}
+                      >
+                        Sin gestión editorial
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -433,6 +412,17 @@ export function SitiosManager() {
                   </button>
 
                   <div style={{ display: "flex", gap: "0.5rem" }}>
+                    {site.url_publica && (
+                      <a
+                        href={site.url_publica}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn--secondary"
+                        style={{ flex: 1, justifyContent: "center", fontSize: "0.8rem" }}
+                      >
+                        Visitar sitio ↗
+                      </a>
+                    )}
                     {isEditorial && (
                       <a
                         href={`/panel/publicaciones/?sitio_id=${encodeURIComponent(site.sitio_id)}`}
@@ -448,13 +438,6 @@ export function SitiosManager() {
                       style={{ flex: 1, justifyContent: "center", fontSize: "0.8rem" }}
                     >
                       Métricas
-                    </a>
-                    <a
-                      href={`/panel/despliegue/?sitio_id=${encodeURIComponent(site.sitio_id)}`}
-                      className="btn btn--secondary"
-                      style={{ flex: 1, justifyContent: "center", fontSize: "0.8rem" }}
-                    >
-                      Despliegue
                     </a>
                   </div>
                 </footer>

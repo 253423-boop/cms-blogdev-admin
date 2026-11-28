@@ -48,7 +48,6 @@ export function PrevisualizacionManager() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [isLocalFallback, setIsLocalFallback] = useState<boolean>(false);
   const [viewport, setViewport] = useState<ViewportMode>("desktop");
-  const [copiedId, setCopiedId] = useState<boolean>(false);
 
   // 1. Cargar sitios en el montaje inicial
   useEffect(() => {
@@ -231,6 +230,8 @@ export function PrevisualizacionManager() {
     loadPreviewHtml(selectedPublication);
   }, [selectedPublication, offlineMode]);
 
+
+
   // Manejar cambio de selección y sincronizar URL query param
   const handleSelectPublication = (pubId: string) => {
     setSelectedPubId(pubId);
@@ -295,12 +296,7 @@ export function PrevisualizacionManager() {
     };
   }, [publications, showTechnicalTests]);
 
-  const handleCopyId = () => {
-    if (!selectedPublication) return;
-    navigator.clipboard?.writeText(selectedPublication.publicacion_id);
-    setCopiedId(true);
-    setTimeout(() => setCopiedId(false), 2000);
-  };
+
 
   const getEditorUrl = (pub: Publicacion) => {
     if (pub.estado === "BORRADOR") {
@@ -728,16 +724,6 @@ export function PrevisualizacionManager() {
                         <span>
                           Actualizado: {formatDate(selectedPublication.actualizada_en || selectedPublication.creada_en)}
                         </span>
-                        <span>•</span>
-                        <button
-                          type="button"
-                          onClick={handleCopyId}
-                          className="btn btn--subtle btn--sm"
-                          style={{ padding: "0.15rem 0.4rem", fontSize: "0.7rem", height: "auto" }}
-                          title="Copiar UUID"
-                        >
-                          {copiedId ? "UUID Copiado ✓" : `ID: ${selectedPublication.publicacion_id.substring(0, 8)}... 📋`}
-                        </button>
                       </div>
                     </div>
 
@@ -838,7 +824,7 @@ export function PrevisualizacionManager() {
                 <div
                   className="preview-browser-frame"
                   style={{
-                    background: "#EBE9ED",
+                    background: "var(--bg-secondary)",
                     border: "1px solid var(--border)",
                     borderRadius: "var(--radius-control)",
                     overflow: "hidden",
@@ -847,47 +833,6 @@ export function PrevisualizacionManager() {
                     minHeight: "560px",
                   }}
                 >
-                  {/* Barra de dirección simulada */}
-                  <div
-                    style={{
-                      background: "#F4F3F6",
-                      borderBottom: "1px solid var(--border)",
-                      padding: "0.5rem 1rem",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.75rem",
-                    }}
-                  >
-                    <div style={{ display: "flex", gap: "6px" }} aria-hidden="true">
-                      <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: "#FF5F56", display: "inline-block" }} />
-                      <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: "#FFBD2E", display: "inline-block" }} />
-                      <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: "#27C93F", display: "inline-block" }} />
-                    </div>
-
-                    <div
-                      style={{
-                        flex: 1,
-                        background: "#FFFFFF",
-                        border: "1px solid var(--border-subtle)",
-                        borderRadius: "4px",
-                        padding: "0.25rem 0.65rem",
-                        fontSize: "0.75rem",
-                        fontFamily: "monospace",
-                        color: "var(--text-secondary)",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "0.4rem",
-                      }}
-                    >
-                      <span style={{ color: "var(--status-success)" }}>🔒</span>
-                      <span>preview://blogdev/{selectedPublication.slug || "sin-slug"}</span>
-                    </div>
-
-                    <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", fontWeight: 600 }}>
-                      Plantilla BlogDev
-                    </span>
-                  </div>
-
                   {/* Cuerpo de renderizado con iframe */}
                   <div
                     style={{

@@ -246,40 +246,190 @@ export function renderLocalPreviewHtml(
     ? sanitizeEditorialHtml(publication.contenido)
     : '<p class="placeholder">Sin contenido redactado.</p>';
   const archivedNotice = publication.estado === "ARCHIVADA"
-    ? '<p class="estado-archivada">Publicación archivada</p>'
+    ? '<p class="estado-archivada">🔒 Publicación archivada (Registro histórico terminal)</p>'
     : "";
-  const color = theme.color_principal || "#4A234C";
+  const color = theme.color_principal || "#9C5249";
   const width = theme.ancho_contenido_px || 760;
-  const coverImageHtml = publication.imagen_portada
-    ? `<figure style="margin: 0 0 1.75rem 0; border-radius: 8px; overflow: hidden; max-height: 400px;"><img src="${publication.imagen_portada}" alt="${title}" style="width: 100%; height: auto; max-height: 400px; object-fit: cover; display: block;"></figure>`
+
+  // Resolución segura de imagen de portada (absoluta, base64 o relativa al sitio público)
+  let resolvedCover = publication.imagen_portada;
+  if (resolvedCover && resolvedCover.startsWith("/") && !resolvedCover.startsWith("//")) {
+    resolvedCover = `https://blogdev-ivanna.vercel.app${resolvedCover}`;
+  }
+
+  const coverImageHtml = resolvedCover
+    ? `<figure class="post-cover"><img src="${resolvedCover}" alt="${title}" class="post-cover-img" /></figure>`
+    : "";
+
+  const formattedDate = publication.creada_en
+    ? new Date(publication.creada_en).toLocaleDateString("es-ES", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
     : "";
 
   return `<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>${title}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${title} | BlogDev</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root { color: ${color}; }
-body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; background: #fff; color: #1f2937; line-height: 1.6; }
-main { max-width: ${width}px; margin: 0 auto; padding: 2.5rem 1.25rem; }
-h1 { color: ${color}; font-size: 2.25rem; font-family: Georgia, Cambria, "Times New Roman", Times, serif; margin-top: 0; margin-bottom: 1rem; line-height: 1.25; }
-h2 { color: ${color}; margin-top: 2rem; margin-bottom: 0.75rem; font-size: 1.45rem; }
-h3 { color: ${color}; margin-top: 1.5rem; margin-bottom: 0.5rem; font-size: 1.2rem; }
-p { margin: 1rem 0; color: #374151; font-size: 1.05rem; }
-blockquote { border-left: 3px solid ${color}; margin: 1.5rem 0; padding-left: 1rem; font-style: italic; color: #4b5563; }
-pre { background: #f3f4f6; padding: 1rem; border-radius: 6px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.875rem; }
-code { background: #f3f4f6; padding: 0.2rem 0.4rem; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.875rem; }
-.estado-archivada { color: #7c2d12; font-size: .875rem; background: #fee2e2; padding: 0.5rem 0.75rem; border-radius: 4px; border: 1px solid #fca5a5; display: inline-block; margin-bottom: 1.25rem; font-weight: 600; }
-.placeholder { color: #6b7280; font-style: italic; }
+:root {
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --bg-page: #FBF8F3;
+  --text-main: #2B2625;
+  --accent-blush: #DDA7A5;
+  --brand-clay: ${color};
+  --border-subtle: #E8E2D9;
+}
+* { box-sizing: border-box; }
+body {
+  font-family: var(--font-sans);
+  margin: 0;
+  background: var(--bg-page);
+  color: var(--text-main);
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+main {
+  max-width: ${width}px;
+  margin: 0 auto;
+  padding: 3rem 1.5rem;
+}
+.post-header {
+  margin-bottom: 2rem;
+}
+.post-eyebrow {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--brand-clay);
+  margin: 0 0 0.5rem;
+}
+.post-date {
+  display: block;
+  font-size: 0.9rem;
+  color: #716866;
+  margin-bottom: 1rem;
+}
+h1 {
+  color: var(--text-main);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-family: var(--font-serif);
+  font-weight: 500;
+  margin: 0 0 1.5rem;
+  line-height: 1.2;
+}
+.post-cover {
+  margin: 0 0 2.25rem 0;
+  border-radius: 12px;
+  overflow: hidden;
+  max-height: 480px;
+  background: #EAE4DC;
+}
+.post-cover-img {
+  width: 100%;
+  height: auto;
+  max-height: 480px;
+  object-fit: cover;
+  display: block;
+}
+.post-content h2 {
+  color: var(--brand-clay);
+  font-family: var(--font-serif);
+  font-size: 1.65rem;
+  margin-top: 2.25rem;
+  margin-bottom: 0.85rem;
+  line-height: 1.3;
+}
+.post-content h3 {
+  color: var(--text-main);
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  margin-top: 1.75rem;
+  margin-bottom: 0.65rem;
+}
+.post-content p {
+  margin: 1.15rem 0;
+  font-size: 1.075rem;
+  color: #383230;
+}
+.post-content ul, .post-content ol {
+  padding-left: 1.5rem;
+  margin: 1.15rem 0;
+}
+.post-content li {
+  margin-bottom: 0.5rem;
+  font-size: 1.05rem;
+}
+.post-content blockquote {
+  border-left: 4px solid var(--accent-blush);
+  margin: 1.75rem 0;
+  padding: 0.75rem 0 0.75rem 1.25rem;
+  font-style: italic;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  color: #4A4240;
+  background: rgba(221, 167, 165, 0.08);
+  border-radius: 0 8px 8px 0;
+}
+.post-content pre {
+  background: #2B2625;
+  color: #FBF8F3;
+  padding: 1.25rem;
+  border-radius: 8px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.post-content code {
+  background: rgba(156, 82, 73, 0.08);
+  color: var(--brand-clay);
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9em;
+}
+.post-content pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+.estado-archivada {
+  color: #991B1B;
+  font-size: 0.85rem;
+  background: #FEE2E2;
+  padding: 0.6rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid #FCA5A5;
+  display: inline-block;
+  margin-bottom: 1.5rem;
+  font-weight: 600;
+}
+.placeholder {
+  color: #8C827F;
+  font-style: italic;
+}
 </style>
 </head>
 <body>
 <main>
 ${archivedNotice}
+<header class="post-header">
+  <p class="post-eyebrow">BlogDev • Lectura</p>
+  ${formattedDate ? `<time class="post-date">${formattedDate}</time>` : ""}
+  <h1>${title}</h1>
+</header>
 ${coverImageHtml}
-<h1>${title}</h1>
-<article>${content}</article>
+<article class="post-content">${content}</article>
 </main>
 </body>
 </html>`;
