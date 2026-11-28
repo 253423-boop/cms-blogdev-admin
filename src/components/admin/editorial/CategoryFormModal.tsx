@@ -253,24 +253,6 @@ export function CategoryFormModal({
             </div>
 
             <div className="pub-field-group">
-              <label htmlFor="cat-slug">
-                Slug URL <span className="req">*</span>
-              </label>
-              <input
-                id="cat-slug"
-                type="text"
-                value={slug}
-                onChange={(e) => handleSlugChange(e.target.value)}
-                placeholder="ej. arquitectura-cloud"
-                required
-                disabled={isSubmitting}
-              />
-              <span className="field-hint">
-                Identificador URL en minúsculas, números y guiones. Se genera automáticamente.
-              </span>
-            </div>
-
-            <div className="pub-field-group">
               <label htmlFor="cat-descripcion">Descripción (Opcional)</label>
               <textarea
                 id="cat-descripcion"
@@ -289,17 +271,40 @@ export function CategoryFormModal({
                   resize: "vertical",
                 }}
               />
-              <span className="field-hint">Ayuda a los editores a clasificar el contenido adecuadamente.</span>
+              <span className="field-hint">Ayuda a clasificar el contenido adecuadamente.</span>
             </div>
 
-            <footer className="pub-modal-footer" style={{ margin: "0 -1.5rem -1.5rem -1.5rem" }}>
+            <details className="editorial-advanced-details" style={{ marginTop: "1rem", borderTop: "1px solid var(--border)", paddingTop: "0.75rem" }}>
+              <summary style={{ cursor: "pointer", fontSize: "0.825rem", color: "var(--text-muted)", fontWeight: 500 }}>
+                Opciones avanzadas (Slug e identificadores)
+              </summary>
+              <div className="pub-field-group" style={{ marginTop: "0.75rem" }}>
+                <label htmlFor="cat-slug">
+                  Slug URL <span className="req">*</span>
+                </label>
+                <input
+                  id="cat-slug"
+                  type="text"
+                  value={slug}
+                  onChange={(e) => handleSlugChange(e.target.value)}
+                  placeholder="ej. arquitectura-cloud"
+                  required
+                  disabled={isSubmitting}
+                />
+                <span className="field-hint">
+                  Identificador URL en minúsculas y guiones. Se genera automáticamente a partir del nombre.
+                </span>
+              </div>
+              {mode === "edit" && category && (
+                <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "0.5rem" }}>
+                  Identificador interno: <code>{category.categoria_id}</code> | Revisión: <code>v{category.revision_categoria}</code>
+                </div>
+              )}
+            </details>
+
+            <footer className="pub-modal-footer" style={{ margin: "1rem -1.5rem -1.5rem -1.5rem" }}>
               <div className="pub-modal-footer__left">
-                {mode === "edit" && category && (
-                  <span>
-                    Revisión esperada: <strong>v{category.revision_categoria}</strong>
-                    {isDirty && <span className="dirty-indicator"> • Cambios sin guardar</span>}
-                  </span>
-                )}
+                {isDirty && <span className="dirty-indicator" style={{ color: "var(--warning-text, #b45309)", fontSize: "0.825rem" }}>• Cambios sin guardar</span>}
               </div>
               <div className="pub-modal-footer__right">
                 <button

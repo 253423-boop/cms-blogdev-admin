@@ -38,6 +38,7 @@ export function PrevisualizacionManager() {
   // Filtros y selección
   const [activeTab, setActiveTab] = useState<FilterTab>("TODOS");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [showTechnicalTests, setShowTechnicalTests] = useState<boolean>(false);
   const [selectedPubId, setSelectedPubId] = useState<string>("");
   const [notFoundInUrl, setNotFoundInUrl] = useState<boolean>(false);
 
@@ -245,9 +246,19 @@ export function PrevisualizacionManager() {
     }
   };
 
+  const isTestPublication = (pub: Publicacion) =>
+    (pub.slug && (pub.slug.startsWith("staging-") || pub.slug.startsWith("e2e-"))) ||
+    (pub.titulo && (pub.titulo.toLowerCase().includes("staging") || pub.titulo.toLowerCase().includes("e2e")));
+
+  const testCount = useMemo(() => publications.filter(isTestPublication).length, [publications]);
+
   // Filtrado de publicaciones para el selector
   const filteredPublications = useMemo(() => {
     return publications.filter((pub) => {
+      // Ocultar pruebas técnicas a menos que se activen explícitamente
+      if (!showTechnicalTests && isTestPublication(pub)) {
+        return false;
+      }
       // Filtro por tab
       if (activeTab !== "TODOS" && pub.estado !== activeTab) {
         return false;
@@ -261,17 +272,28 @@ export function PrevisualizacionManager() {
       }
       return true;
     });
-  }, [publications, activeTab, searchQuery]);
+  }, [publications, activeTab, searchQuery, showTechnicalTests]);
+
+  // Si la publicación seleccionada actual quedó excluida por el filtro, seleccionar la primera visible
+  useEffect(() => {
+    if (filteredPublications.length > 0) {
+      const isCurrentVisible = filteredPublications.some((p) => p.publicacion_id === selectedPubId);
+      if (!isCurrentVisible) {
+        setSelectedPubId(filteredPublications[0].publicacion_id);
+      }
+    }
+  }, [filteredPublications, selectedPubId]);
 
   // Conteo de publicaciones por estado
   const counts = useMemo(() => {
+    const list = showTechnicalTests ? publications : publications.filter((p) => !isTestPublication(p));
     return {
-      TODOS: publications.length,
-      BORRADOR: publications.filter((p) => p.estado === "BORRADOR").length,
-      PUBLICADA: publications.filter((p) => p.estado === "PUBLICADA").length,
-      ARCHIVADA: publications.filter((p) => p.estado === "ARCHIVADA").length,
+      TODOS: list.length,
+      BORRADOR: list.filter((p) => p.estado === "BORRADOR").length,
+      PUBLICADA: list.filter((p) => p.estado === "PUBLICADA").length,
+      ARCHIVADA: list.filter((p) => p.estado === "ARCHIVADA").length,
     };
-  }, [publications]);
+  }, [publications, showTechnicalTests]);
 
   const handleCopyId = () => {
     if (!selectedPublication) return;
@@ -511,16 +533,31 @@ export function PrevisualizacionManager() {
             </div>
 
             {/* Campo de Búsqueda */}
-            <div style={{ position: "relative", marginBottom: "0.85rem" }}>
+            <div style={{ position: "relative", marginBottom: "0.6rem" }}>
               <input
                 type="search"
-                placeholder="Buscar por título o slug..."
+                placeholder="Buscar artículo..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pub-search-input"
                 style={{ width: "100%", fontSize: "0.825rem", padding: "0.45rem 0.65rem" }}
               />
             </div>
+
+            {testCount > 0 && (
+              <div style={{ marginBottom: "0.75rem", fontSize: "0.75rem", display: "flex", alignItems: "center", gap: "0.4rem", color: "var(--text-muted)" }}>
+                <input
+                  type="checkbox"
+                  id="toggle-prev-test"
+                  checked={showTechnicalTests}
+                  onChange={(e) => setShowTechnicalTests(e.target.checked)}
+                  style={{ accentColor: "var(--brand)", cursor: "pointer" }}
+                />
+                <label htmlFor="toggle-prev-test" style={{ cursor: "pointer" }}>
+                  Mostrar pruebas técnicas ({testCount})
+                </label>
+              </div>
+            )}
 
             {/* Lista de Selección */}
             <div
@@ -847,7 +884,7 @@ export function PrevisualizacionManager() {
                     </div>
 
                     <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", fontWeight: 600 }}>
-                      Astro SSG Template
+                      Plantilla BlogDev
                     </span>
                   </div>
 

@@ -119,7 +119,7 @@ describe("PrevisualizacionManager", () => {
 
     // Click Borradores tab
     fireEvent.click(screen.getByRole("tab", { name: /Borradores/i }));
-    expect(screen.getByText("Borrador de Pruebas de Seguridad")).toBeDefined();
+    expect((await screen.findAllByText("Borrador de Pruebas de Seguridad")).length).toBeGreaterThanOrEqual(1);
 
     // Click Publicadas tab
     fireEvent.click(screen.getByRole("tab", { name: /Publicadas/i }));
@@ -127,17 +127,17 @@ describe("PrevisualizacionManager", () => {
 
     // Click Archivadas tab
     fireEvent.click(screen.getByRole("tab", { name: /Archivadas/i }));
-    expect(screen.getByText("Registro Histórico de Servidores")).toBeDefined();
+    expect((await screen.findAllByText("Registro Histórico de Servidores")).length).toBeGreaterThanOrEqual(1);
   });
 
   it("searches publications by text query", async () => {
     render(<PrevisualizacionManager />);
     await screen.findByRole("heading", { name: "Arquitectura de Despliegue con Astro" });
 
-    const searchInput = screen.getByPlaceholderText(/Buscar por título o slug/i);
+    const searchInput = screen.getByPlaceholderText(/Buscar artículo/i);
     fireEvent.change(searchInput, { target: { value: "seguridad" } });
 
-    expect(screen.getByText("Borrador de Pruebas de Seguridad")).toBeDefined();
+    expect((await screen.findAllByText("Borrador de Pruebas de Seguridad")).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText("Registro Histórico de Servidores")).toBeNull();
   });
 

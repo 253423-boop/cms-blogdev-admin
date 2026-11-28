@@ -117,11 +117,11 @@ export function SitiosManager() {
         </div>
       )}
 
-      {/* Header Card: Resumen de Infraestructura Multi-Sitio */}
+      {/* Header Card: Resumen de Sitios Administrados */}
       <section className="dashboard-card pub-header-card">
         <div className="pub-header-card__top">
           <div>
-            <span className="pub-selector-label">Topología de Infraestructura</span>
+            <span className="pub-selector-label">Sitios Web</span>
             <h2
               style={{
                 fontFamily: "var(--font-serif)",
@@ -130,10 +130,10 @@ export function SitiosManager() {
                 color: "var(--text-primary)",
               }}
             >
-              Sitios Configurados en API 1
+              Sitios web administrados
             </h2>
             <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-secondary)" }}>
-              CMS BlogDev administra dos proyectos independientes con arquitecturas diferenciadas.
+              CMS BlogDev administra tu sitio web personal BlogDev y tu Landing profesional independiente.
             </p>
           </div>
 
@@ -148,7 +148,7 @@ export function SitiosManager() {
                 border: "1px solid var(--border)",
               }}
             >
-              Total registrados: <strong>{sites.length} sitios</strong>
+              Total: <strong>{sites.length} sitios</strong>
             </span>
           </div>
         </div>
@@ -464,7 +464,7 @@ export function SitiosManager() {
         </div>
       )}
 
-      {/* Nota Técnica de Arquitectura (Solo Consulta) */}
+      {/* Nota de Integridad del Sistema */}
       <section
         className="dashboard-card"
         style={{
@@ -515,7 +515,7 @@ export function SitiosManager() {
               color: "var(--text-primary)",
             }}
           >
-            Especificación de API 1: Aprovisionamiento Protegido
+            Administración de sitios web
           </h4>
           <p
             style={{
@@ -525,11 +525,7 @@ export function SitiosManager() {
               lineHeight: 1.5,
             }}
           >
-            El backend de CMS BlogDev opera en modo consulta para los sitios web. La creación,
-            edición de nombres/slugs y eliminación de sitios se encuentra protegida a nivel de base
-            de datos para garantizar la integridad referencial de publicaciones, plantillas y órdenes
-            de despliegue. No existen formularios de modificación en este módulo por diseño estricto
-            de seguridad.
+            Los sitios web están configurados en el sistema para garantizar la estabilidad e integridad de tus publicaciones, plantillas y despliegues automáticos.
           </p>
         </div>
       </section>

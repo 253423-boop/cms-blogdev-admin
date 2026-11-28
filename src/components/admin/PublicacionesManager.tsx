@@ -38,6 +38,7 @@ export function PublicacionesManager() {
   const [categoryFilter, setCategoryFilter] = useState<string>("TODAS");
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const [showTestPosts, setShowTestPosts] = useState(false);
   const pageSize = 10;
 
   // Estados de Modales
@@ -48,6 +49,15 @@ export function PublicacionesManager() {
   const [archiveModalPub, setArchiveModalPub] = useState<Publicacion | null>(null);
   const [previewPub, setPreviewPub] = useState<Publicacion | null>(null);
   const [isSavingAction, setIsSavingAction] = useState(false);
+
+  const isTestPost = (slug?: string | null) => {
+    if (!slug) return false;
+    return slug.startsWith("staging-") || slug.startsWith("e2e-");
+  };
+
+  const testPostsCount = useMemo(() => {
+    return publications.filter((p) => isTestPost(p.slug)).length;
+  }, [publications]);
 
   // 1. Cargar sitios iniciales
   useEffect(() => {
@@ -239,6 +249,7 @@ export function PublicacionesManager() {
   // Filtrado de publicaciones
   const filteredPublications = useMemo(() => {
     return publications.filter((pub) => {
+      if (!showTestPosts && isTestPost(pub.slug)) return false;
       if (statusFilter !== "TODAS" && pub.estado !== statusFilter) return false;
       if (categoryFilter !== "TODAS" && pub.categoria_id !== categoryFilter) return false;
       if (searchQuery.trim()) {
@@ -249,7 +260,7 @@ export function PublicacionesManager() {
       }
       return true;
     });
-  }, [publications, statusFilter, categoryFilter, searchQuery]);
+  }, [publications, showTestPosts, statusFilter, categoryFilter, searchQuery]);
 
   // Paginación
   const totalPages = Math.max(1, Math.ceil(filteredPublications.length / pageSize));
@@ -379,6 +390,21 @@ export function PublicacionesManager() {
               <span className="pub-filter-count">{statusCounts[st]}</span>
             </button>
           ))}
+
+          {testPostsCount > 0 && (
+            <button
+              type="button"
+              className={`pub-filter-btn ${showTestPosts ? "pub-filter-btn--active" : ""}`}
+              onClick={() => {
+                setShowTestPosts(!showTestPosts);
+                setCurrentPage(1);
+              }}
+              title={showTestPosts ? "Ocultar pruebas de staging" : "Mostrar pruebas de staging"}
+              style={{ fontSize: "0.8rem", border: "1px dashed var(--border)" }}
+            >
+              <span>{showTestPosts ? "☑" : "☐"} Pruebas técnicas ({testPostsCount})</span>
+            </button>
+          )}
         </div>
 
         <div className="pub-secondary-filters">
@@ -470,12 +496,11 @@ export function PublicacionesManager() {
             <table className="pub-table">
               <thead>
                 <tr>
-                  <th scope="col" style={{ width: "38%" }}>Artículo / Slug</th>
-                  <th scope="col" style={{ width: "16%" }}>Categoría</th>
-                  <th scope="col" style={{ width: "13%" }}>Estado</th>
-                  <th scope="col" style={{ width: "9%" }}>Revisión</th>
-                  <th scope="col" style={{ width: "12%" }}>Actualizado</th>
-                  <th scope="col" style={{ width: "12%", textAlign: "right" }}>Acciones</th>
+                  <th scope="col" style={{ width: "42%" }}>Título</th>
+                  <th scope="col" style={{ width: "18%" }}>Categoría</th>
+                  <th scope="col" style={{ width: "16%" }}>Fecha</th>
+                  <th scope="col" style={{ width: "14%" }}>Estado</th>
+                  <th scope="col" style={{ width: "10%", textAlign: "right" }}>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -504,19 +529,27 @@ export function PublicacionesManager() {
                         <span className="pub-cat-tag">{getCategoryName(pub.categoria_id)}</span>
                       </td>
 
+                      <td className="pub-col-date">
+                        <span className="pub-date-text">{formatDate(pub.actualizada_en || pub.creada_en)}</span>
+                      </td>
+
                       <td className="pub-col-status">
                         <span className={`pub-status-pill pub-status-pill--${pub.estado.toLowerCase()}`}>
                           <span className="status-dot" aria-hidden="true" />
                           {isDraft ? "Borrador" : isPublished ? "Publicada" : "Archivada"}
                         </span>
-                      </td>
-
-                      <td className="pub-col-rev">
-                        <span className="pub-rev-badge">v.{pub.revision_publicacion}</span>
-                      </td>
-
-                      <td className="pub-col-date">
-                        <span className="pub-date-text">{formatDate(pub.actualizada_en || pub.creada_en)}</span>
+                        {isPublished && (
+                          <a
+                            href={`https://blogdev-ivanna.vercel.app/${pub.slug}/`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem", fontSize: "0.725rem", color: "var(--brand)", marginTop: "0.25rem", textDecoration: "none", fontWeight: 600 }}
+                            title="Ver artículo publicado en internet"
+                          >
+                            <span>En línea</span>
+                            <span aria-hidden="true">↗</span>
+                          </a>
+                        )}
                       </td>
 
                       <td className="pub-col-actions">
@@ -654,10 +687,10 @@ export function PublicacionesManager() {
         site={currentSite}
         categories={categories}
         offlineMode={offlineMode}
-        titleOverride="Redactar nueva publicación"
-        submitButtonText="Crear Borrador"
+        titleOverride="Nueva publicación"
         onClose={() => setCreateModalOpen(false)}
         onSuccess={handleFormSuccess}
+        onOpenPreview={(p) => setPreviewPub(p)}
       />
 
       <PublicationFormModal
@@ -668,9 +701,9 @@ export function PublicacionesManager() {
         publication={editingPub}
         offlineMode={offlineMode}
         titleOverride={`Editar: ${editingPub?.titulo || 'Sin título'}`}
-        submitButtonText="Guardar Cambios"
         onClose={() => setEditingPub(null)}
         onSuccess={handleFormSuccess}
+        onOpenPreview={(p) => setPreviewPub(p)}
       />
 
       {/* MODAL REUTILIZADO DE PREVISUALIZACIÓN */}

@@ -374,15 +374,15 @@ export function BorradoresManager() {
                 <line x1="16" y1="17" x2="8" y2="17" />
               </svg>
             </div>
-            <h3>Bandeja de borradores vacía</h3>
+            <h3>No hay borradores pendientes</h3>
             <p>
               {drafts.length === 0
-                ? "No tienes borradores pendientes de publicación en este sitio."
-                : "No se encontraron borradores con los filtros aplicados."}
+                ? "Tienes todas tus publicaciones al día. Puedes crear un nuevo borrador cuando quieras."
+                : "No se encontraron borradores con los filtros seleccionados."}
             </p>
             {currentSite?.editorial_habilitado && drafts.length === 0 && (
               <button type="button" className="btn btn--primary" onClick={() => setCreateModalOpen(true)}>
-                Crear primer borrador
+                Nuevo borrador
               </button>
             )}
           </div>
@@ -391,11 +391,10 @@ export function BorradoresManager() {
             <table className="pub-table">
               <thead>
                 <tr>
-                  <th scope="col" style={{ width: "42%" }}>Borrador / Slug</th>
-                  <th scope="col" style={{ width: "18%" }}>Categoría</th>
-                  <th scope="col" style={{ width: "10%" }}>Revisión</th>
-                  <th scope="col" style={{ width: "15%" }}>Última modificación</th>
-                  <th scope="col" style={{ width: "15%", textAlign: "right" }}>Acciones</th>
+                  <th scope="col" style={{ width: "46%" }}>Título del borrador</th>
+                  <th scope="col" style={{ width: "22%" }}>Categoría</th>
+                  <th scope="col" style={{ width: "18%" }}>Última modificación</th>
+                  <th scope="col" style={{ width: "14%", textAlign: "right" }}>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -407,7 +406,7 @@ export function BorradoresManager() {
                           type="button"
                           className="pub-title-btn"
                           onClick={() => setEditingDraft(draft)}
-                          title="Editar este borrador"
+                          title="Continuar editando este borrador"
                         >
                           {draft.titulo || <span className="text-muted">Borrador preliminar sin título</span>}
                         </button>
@@ -417,10 +416,6 @@ export function BorradoresManager() {
 
                     <td className="pub-col-cat">
                       <span className="pub-cat-tag">{getCategoryName(draft.categoria_id)}</span>
-                    </td>
-
-                    <td className="pub-col-rev">
-                      <span className="pub-rev-badge">v.{draft.revision_publicacion}</span>
                     </td>
 
                     <td className="pub-col-date">
@@ -433,6 +428,7 @@ export function BorradoresManager() {
                           type="button"
                           className="pub-action-btn"
                           title="Previsualizar borrador"
+                          aria-label={`Previsualizar ${draft.titulo || 'borrador'}`}
                           onClick={() => setPreviewDraft(draft)}
                         >
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -444,7 +440,8 @@ export function BorradoresManager() {
                         <button
                           type="button"
                           className="pub-action-btn pub-action-btn--edit"
-                          title="Editar borrador"
+                          title="Continuar editando borrador"
+                          aria-label={`Editar ${draft.titulo || 'borrador'}`}
                           onClick={() => setEditingDraft(draft)}
                         >
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -456,7 +453,8 @@ export function BorradoresManager() {
                         <button
                           type="button"
                           className="pub-action-btn pub-action-btn--publish"
-                          title="Publicar en producción"
+                          title="Publicar en internet"
+                          aria-label={`Publicar ${draft.titulo || 'borrador'}`}
                           onClick={() => setPublishCandidate(draft)}
                         >
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -512,10 +510,10 @@ export function BorradoresManager() {
         site={currentSite}
         categories={categories}
         offlineMode={offlineMode}
-        titleOverride="Redactar nuevo borrador"
-        submitButtonText="Crear Borrador"
+        titleOverride="Nuevo borrador"
         onClose={() => setCreateModalOpen(false)}
         onSuccess={handleFormSuccess}
+        onOpenPreview={(p) => setPreviewDraft(p)}
       />
 
       <PublicationFormModal
@@ -526,9 +524,9 @@ export function BorradoresManager() {
         publication={editingDraft}
         offlineMode={offlineMode}
         titleOverride={`Editar borrador: ${editingDraft?.titulo || 'Sin título'}`}
-        submitButtonText="Guardar Cambios"
         onClose={() => setEditingDraft(null)}
         onSuccess={handleFormSuccess}
+        onOpenPreview={(p) => setPreviewDraft(p)}
       />
 
       {/* PREVISUALIZACIÓN PRIVADA */}

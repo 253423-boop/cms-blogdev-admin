@@ -28,8 +28,8 @@ export const PREVIEW_SITES: Sitio[] = [
     sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
     nombre: "BlogDev",
     slug: "blogdev",
-    url_publica: "https://blogdev-staging.vercel.app",
-    descripcion: "Bitácora técnica de ingeniería de software, arquitectura y computación en la nube.",
+    url_publica: "https://blogdev-ivanna.vercel.app",
+    descripcion: "Bitácora técnica de ingeniería de software, arquitectura y desarrollo web.",
     editorial_habilitado: true,
     revision_actual: 14,
   },
@@ -37,7 +37,7 @@ export const PREVIEW_SITES: Sitio[] = [
     sitio_id: "e4c18495-e224-4c7f-a135-6e9f03c88b02",
     nombre: "Landing Profesional",
     slug: "landing",
-    url_publica: "https://ivannadev.vercel.app",
+    url_publica: "https://ivanna.dev",
     descripcion: "Portafolio profesional y carta de presentación de ingeniería.",
     editorial_habilitado: false,
     revision_actual: 3,
@@ -250,6 +250,9 @@ export function renderLocalPreviewHtml(
     : "";
   const color = theme.color_principal || "#4A234C";
   const width = theme.ancho_contenido_px || 760;
+  const coverImageHtml = publication.imagen_portada
+    ? `<figure style="margin: 0 0 1.75rem 0; border-radius: 8px; overflow: hidden; max-height: 400px;"><img src="${publication.imagen_portada}" alt="${title}" style="width: 100%; height: auto; max-height: 400px; object-fit: cover; display: block;"></figure>`
+    : "";
 
   return `<!doctype html>
 <html lang="es">
@@ -274,6 +277,7 @@ code { background: #f3f4f6; padding: 0.2rem 0.4rem; border-radius: 4px; font-fam
 <body>
 <main>
 ${archivedNotice}
+${coverImageHtml}
 <h1>${title}</h1>
 <article>${content}</article>
 </main>

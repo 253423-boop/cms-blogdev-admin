@@ -725,7 +725,7 @@ export function PlantillaManager() {
                     color: colorValid ? colorPrincipal : "var(--brand)",
                   }}
                 >
-                  Artículo de Muestra • Astro SSG
+                  Aplicaciones Móviles
                 </span>
               </div>
 
@@ -740,7 +740,7 @@ export function PlantillaManager() {
                   transition: "color 0.15s ease",
                 }}
               >
-                Estrategias de Compilación Estática y Aislamiento de Capas en CMS BlogDev
+                Hoy por fin entendí Jetpack Compose.
               </h1>
 
               {/* Metadatos */}
@@ -755,20 +755,33 @@ export function PlantillaManager() {
                   marginBottom: "1rem",
                 }}
               >
-                <span>Por Equipo de Arquitectura</span>
+                <span>Por Ivanna</span>
                 <span>•</span>
-                <span>17 de Noviembre, 2026</span>
+                <span>13 de septiembre de 2026</span>
                 <span>•</span>
                 <span style={{ color: colorValid ? colorPrincipal : "var(--brand)", fontWeight: 600 }}>
-                  Astro & Frontend
+                  Aplicaciones Móviles
                 </span>
+              </div>
+
+              {/* Imagen de portada */}
+              <div style={{ marginBottom: "1.25rem", borderRadius: "var(--radius-control)", overflow: "hidden", background: "#f0edf3" }}>
+                <img
+                  src="/img/jetpack-compose.webp"
+                  alt="Ilustración de Jetpack Compose"
+                  style={{ width: "100%", maxHeight: "260px", objectFit: "cover", display: "block" }}
+                  onError={(e) => {
+                    // Si no carga la imagen local, mostrar placeholder elegante
+                    (e.target as HTMLElement).style.display = "none";
+                  }}
+                />
               </div>
 
               {/* Párrafo y Cita */}
               <p style={{ fontSize: "0.925rem", lineHeight: 1.65, color: "var(--text-primary)", margin: "0 0 1rem" }}>
-                La plantilla Estándar aplica una arquitectura estricta de separación: las secciones
-                fijas <code>titulo</code> y <code>contenido</code> aseguran que ningún código arbitrario
-                pueda desestabilizar la compilación de Astro SSG en el contenedor Docker de API 2.
+                Después de varias semanas peleando con estados, recomposiciones innecesarias y layouts que
+                no se comportaban como esperaba, hoy por fin logré que todo hiciera clic. La clave estuvo
+                en entender cómo funciona el árbol de composición y dejar de pensar de forma imperativa.
               </p>
 
               <blockquote
@@ -783,14 +796,13 @@ export function PlantillaManager() {
                   color: "var(--text-secondary)",
                 }}
               >
-                "Los tokens de diseño (color de acento y dimensiones en píxeles) se inyectan como variables
-                en el snapshot público de exportación sin requerir re-compilar el backend."
+                "Cuando separas el estado de la representación visual y permites que Compose reconstruya
+                únicamente lo necesario, la interfaz fluye de manera natural y predecible."
               </blockquote>
 
               <p style={{ fontSize: "0.925rem", lineHeight: 1.65, color: "var(--text-primary)", margin: 0 }}>
-                El ancho configurado de <strong>{anchoContenidoPx}px</strong> garantiza un número ideal de
-                caracteres por línea (65-80 caracteres), optimizando el confort visual durante sesiones de
-                lectura técnica prolongada.
+                El ancho configurado de <strong>{anchoContenidoPx}px</strong> asegura una lectura cómoda
+                tanto en pantallas de escritorio como en dispositivos móviles, manteniendo la elegancia visual de BlogDev.
               </p>
             </div>
           </div>
@@ -873,7 +885,7 @@ export function PlantillaManager() {
               color: "var(--text-primary)",
             }}
           >
-            Flujo de Entrega: De la Plantilla al Despliegue en Vercel
+            Publicación de cambios de diseño
           </h4>
           <p
             style={{
@@ -883,11 +895,7 @@ export function PlantillaManager() {
               lineHeight: 1.55,
             }}
           >
-            Al guardar los tokens de la plantilla Estándar mediante <code>PATCH /plantillas/estandar</code>,
-            API 1 incrementa atómicamente la revisión global (<code>revision_plantilla</code>) y crea una
-            nueva <code>RevisionSitio</code> para cada sitio editorial. <strong>Guardar no despliega automáticamente:</strong> para
-            trasladar los cambios a la URL pública de staging o producción en Vercel, debe solicitarse una
-            construcción SSG en el módulo de <a href="/panel/despliegue/" style={{ color: "var(--brand)", fontWeight: 600 }}>Despliegue</a>.
+            Al guardar los cambios de color o ancho de lectura, la plantilla se actualiza de inmediato en el sistema. Los cambios se reflejarán en tu sitio web público la próxima vez que se genere el sitio en el módulo de <a href="/panel/despliegue/" style={{ color: "var(--brand)", fontWeight: 600 }}>Despliegue</a>.
           </p>
         </div>
       </section>

@@ -214,13 +214,13 @@ describe("BorradoresManager & Editorial Shared Logic", () => {
     fireEvent.click(screen.getByRole("button", { name: /Nuevo borrador/i }));
 
     await waitFor(() => {
-      expect(screen.getByText("Redactar nuevo borrador")).toBeDefined();
+      expect(screen.getByRole("heading", { name: /Nuevo borrador/i })).toBeDefined();
     });
 
-    const titleInput = screen.getByLabelText(/Título de la publicación/i);
+    const titleInput = screen.getByLabelText(/^Título/i);
     fireEvent.change(titleInput, { target: { value: "Nuevo borrador creado" } });
 
-    const submitBtn = screen.getByRole("button", { name: "Crear Borrador" });
+    const submitBtn = screen.getByRole("button", { name: "Guardar borrador" });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
@@ -258,11 +258,11 @@ describe("BorradoresManager & Editorial Shared Logic", () => {
       expect(screen.getByText("Borrador de Arquitectura")).toBeDefined();
     });
 
-    const publishButtons = screen.getAllByTitle("Publicar en producción");
+    const publishButtons = screen.getAllByTitle("Publicar en internet");
     fireEvent.click(publishButtons[0]!);
 
     await waitFor(() => {
-      expect(screen.getByText("¿Publicar este artículo en producción?")).toBeDefined();
+      expect(screen.getByText(/¿Publicar este artículo/i)).toBeDefined();
     });
 
     const confirmBtn = screen.getByRole("button", { name: "Confirmar y Publicar" });

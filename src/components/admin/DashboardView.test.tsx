@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DashboardView, OFFICIAL_BLOGDEV_UUID } from "./DashboardView";
 import * as api1 from "../../lib/api1";
@@ -210,12 +210,12 @@ describe("DashboardView Component & Real Data Integration", () => {
 
     // Validar etiquetas de estado al terminar la carga
     expect(screen.getByText("Artículos publicados")).toBeDefined();
-    expect(screen.getByText("Flujo editorial")).toBeDefined();
-    expect(screen.getByText("Taxonomía")).toBeDefined();
+    expect(screen.getByText("Borradores guardados")).toBeDefined();
+    expect(screen.getByText("Temas y categorías")).toBeDefined();
 
     // Validar visitas sumadas (1250 + 2150 = 3400)
     expect(screen.getByTestId("kpi-visitas-valor").textContent).toBe("3,400");
-    expect(screen.getByText("GA4 + Search Console")).toBeDefined();
+    expect(screen.getByText("Visitas del sitio")).toBeDefined();
 
     // Verificar que las consultas se hicieron con el UUID oficial de BlogDev
     expect(api1.listPublications).toHaveBeenCalledWith(OFFICIAL_BLOGDEV_UUID);
@@ -304,24 +304,12 @@ describe("DashboardView Component & Real Data Integration", () => {
     expect(api1.listPublications).toHaveBeenCalledWith(OFFICIAL_BLOGDEV_UUID);
   });
 
-  it("opens and closes deployment confirmation modal properly", async () => {
+  it("renders quick actions including visit blogdev and drafting", async () => {
     render(<DashboardView initialDateString="22 de noviembre de 2026" />);
 
-    const deployBtn = screen.getByRole("button", { name: /Ejecutar despliegue/i });
-    fireEvent.click(deployBtn);
-
-    // Modal abierto
-    expect(screen.getByText("¿Ir al módulo de despliegue?")).toBeDefined();
-    expect(
-      screen.getByRole("link", { name: /Abrir panel de despliegue/i })
-    ).toBeDefined();
-
-    // Cancelar modal
-    const cancelBtn = screen.getByRole("button", { name: /Cancelar/i });
-    fireEvent.click(cancelBtn);
-
-    await waitFor(() => {
-      expect(screen.queryByText("¿Ir al módulo de despliegue?")).toBeNull();
-    });
+    expect(screen.getByRole("link", { name: /Redactar publicación/i })).toBeDefined();
+    expect(screen.getByRole("link", { name: /Ver mis borradores/i })).toBeDefined();
+    expect(screen.getByRole("link", { name: /Nueva categoría/i })).toBeDefined();
+    expect(screen.getByRole("link", { name: /Visitar BlogDev/i })).toBeDefined();
   });
 });

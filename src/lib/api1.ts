@@ -439,6 +439,7 @@ export interface Publicacion {
   titulo?: string | null;
   slug?: string | null;
   contenido?: string | null;
+  imagen_portada?: string | null;
   estado: PublicacionEstado;
   categoria_id?: string | null;
   plantilla_id: string;
@@ -462,6 +463,7 @@ export interface PublicacionCreatePayload {
   titulo?: string | null;
   slug?: string | null;
   contenido?: string | null;
+  imagen_portada?: string | null;
   categoria_id?: string | null;
 }
 
@@ -470,6 +472,7 @@ export interface PublicacionUpdatePayload {
   titulo?: string | null;
   slug?: string | null;
   contenido?: string | null;
+  imagen_portada?: string | null;
   categoria_id?: string | null;
 }
 

@@ -381,7 +381,7 @@ export function CategoriasManager() {
           <input
             type="search"
             className="pub-search-input"
-            placeholder="Buscar por nombre o slug..."
+            placeholder="Buscar categoría..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Buscar categoría"
@@ -418,25 +418,24 @@ export function CategoriasManager() {
           <table className="pub-table" aria-label="Catálogo de Categorías">
             <thead>
               <tr>
-                <th style={{ width: "28%" }}>Categoría</th>
-                <th style={{ width: "32%" }}>Descripción</th>
-                <th style={{ width: "16%" }}>Artículos</th>
-                <th style={{ width: "10%" }}>Revisión</th>
-                <th style={{ width: "14%", textAlign: "right" }}>Acciones</th>
+                <th style={{ width: "32%" }}>Categoría</th>
+                <th style={{ width: "42%" }}>Descripción</th>
+                <th style={{ width: "16%" }}>Publicaciones</th>
+                <th style={{ width: "10%", textAlign: "right" }}>Acciones</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: "center", padding: "3rem" }}>
+                  <td colSpan={4} style={{ textAlign: "center", padding: "3rem" }}>
                     <div style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
-                      Cargando categorías editoriales...
+                      Cargando categorías...
                     </div>
                   </td>
                 </tr>
               ) : filteredCategories.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: "center", padding: "3.5rem 1rem" }}>
+                  <td colSpan={4} style={{ textAlign: "center", padding: "3.5rem 1rem" }}>
                     <div
                       style={{
                         display: "flex",
@@ -540,7 +539,7 @@ export function CategoriasManager() {
                         )}
                       </td>
 
-                      {/* Artículos asociados */}
+                      {/* Publicaciones asociadas */}
                       <td>
                         <span
                           className="pub-cat-tag"
@@ -557,11 +556,6 @@ export function CategoriasManager() {
                             ? "1 publicación"
                             : `${associatedCount} publicaciones`}
                         </span>
-                      </td>
-
-                      {/* Revisión */}
-                      <td>
-                        <span className="pub-rev-badge">v{cat.revision_categoria}</span>
                       </td>
 
                       {/* Acciones */}
@@ -596,8 +590,17 @@ export function CategoriasManager() {
                                 type="button"
                                 className="pub-action-btn pub-action-btn--delete"
                                 onClick={() => setDeletingCategory(cat)}
-                                title="Eliminar categoría"
+                                disabled={associatedCount > 0}
+                                title={
+                                  associatedCount > 0
+                                    ? `No se puede eliminar: tiene ${associatedCount} publicación(es) vinculada(s)`
+                                    : "Eliminar categoría"
+                                }
                                 aria-label={`Eliminar categoría ${cat.nombre}`}
+                                style={{
+                                  opacity: associatedCount > 0 ? 0.35 : 1,
+                                  cursor: associatedCount > 0 ? "not-allowed" : "pointer",
+                                }}
                               >
                                 <svg
                                   width="14"

@@ -62,7 +62,7 @@ export function SiteDetailModal({ isOpen, site, onClose }: SiteDetailModalProps)
                 letterSpacing: "0.05em",
               }}
             >
-              Configuración y Metadatos (API 1)
+              Información del Sitio
             </h4>
             <div
               style={{
@@ -77,34 +77,19 @@ export function SiteDetailModal({ isOpen, site, onClose }: SiteDetailModalProps)
             >
               <div>
                 <span className="field-hint" style={{ display: "block" }}>
-                  Identificador Único (UUID)
+                  Nombre del sitio
                 </span>
-                <code
-                  style={{
-                    fontSize: "0.775rem",
-                    wordBreak: "break-all",
-                    color: "var(--text-primary)",
-                  }}
-                >
-                  {site.sitio_id}
-                </code>
+                <strong style={{ fontSize: "1rem", color: "var(--text-primary)" }}>
+                  {site.nombre}
+                </strong>
               </div>
 
               <div>
                 <span className="field-hint" style={{ display: "block" }}>
-                  Slug de Ruta
+                  Ruta
                 </span>
                 <span style={{ fontWeight: 600, color: "var(--brand)", fontSize: "0.9rem" }}>
                   /{site.slug}
-                </span>
-              </div>
-
-              <div>
-                <span className="field-hint" style={{ display: "block" }}>
-                  Revisión Actual de Contenido
-                </span>
-                <span className="pub-rev-badge" style={{ fontWeight: 700 }}>
-                  v{site.revision_actual}
                 </span>
               </div>
 
@@ -125,6 +110,7 @@ export function SiteDetailModal({ isOpen, site, onClose }: SiteDetailModalProps)
                       display: "inline-flex",
                       alignItems: "center",
                       gap: "0.25rem",
+                      fontWeight: 600,
                     }}
                   >
                     <span>{site.url_publica}</span>
@@ -151,6 +137,33 @@ export function SiteDetailModal({ isOpen, site, onClose }: SiteDetailModalProps)
                 )}
               </div>
             </div>
+
+            {/* Opciones avanzadas colapsables */}
+            <details
+              className="editorial-advanced-details"
+              style={{
+                marginTop: "0.75rem",
+                padding: "0.5rem 0.85rem",
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-control)",
+                fontSize: "0.825rem",
+              }}
+            >
+              <summary style={{ cursor: "pointer", fontWeight: 600, color: "var(--text-muted)" }}>
+                Detalles técnicos avanzados (UUID y versión)
+              </summary>
+              <div style={{ marginTop: "0.6rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                <div>
+                  <span style={{ color: "var(--text-muted)" }}>Identificador (UUID): </span>
+                  <code>{site.sitio_id}</code>
+                </div>
+                <div>
+                  <span style={{ color: "var(--text-muted)" }}>Revisión actual de base de datos: </span>
+                  <span className="pub-rev-badge">v{site.revision_actual}</span>
+                </div>
+              </div>
+            </details>
           </section>
 
           {/* Estado Editorial y Reglas de Negocio */}
@@ -368,34 +381,32 @@ export function SiteDetailModal({ isOpen, site, onClose }: SiteDetailModalProps)
             </div>
           </section>
 
-          {/* Nota de Auditoría de Arquitectura (Solo Consulta) */}
-          <section
+          {/* Nota de Arquitectura */}
+          <details
+            className="editorial-advanced-details"
             style={{
-              padding: "0.85rem 1.15rem",
+              padding: "0.75rem 1rem",
               background: "#FAF9FB",
               border: "1px solid var(--border)",
               borderRadius: "var(--radius-control)",
               fontSize: "0.825rem",
               color: "var(--text-secondary)",
-              lineHeight: 1.5,
             }}
           >
-            <strong style={{ color: "var(--text-primary)", display: "block", marginBottom: "0.25rem" }}>
-              🔒 Operaciones Permitidas por API 1 (Modo Solo Consulta)
-            </strong>
-            El contrato actual de API 1 expone exclusivamente operaciones de lectura (
-            <code>GET /sitios</code> y <code>GET /sitios/&#123;id&#125;</code>). No existen endpoints
-            para crear sitios (<code>POST /sitios</code>), editar configuración (
-            <code>PATCH /sitios/&#123;id&#125;</code>) o eliminar sitios (<code>DELETE /sitios/&#123;id&#125;</code>).
-            La topología de sitios está protegida y se gestiona mediante migraciones en la base de datos.
-          </section>
+            <summary style={{ cursor: "pointer", fontWeight: 600, color: "var(--text-muted)" }}>
+              Información de protección y políticas del sitio
+            </summary>
+            <p style={{ margin: "0.5rem 0 0", lineHeight: 1.5 }}>
+              La configuración de los sitios web se encuentra protegida para evitar modificaciones accidentales en los enlaces permanentes y garantizar la continuidad de tus publicaciones.
+            </p>
+          </details>
         </div>
 
         {/* Footer */}
         <footer className="pub-modal-footer">
           <div className="pub-modal-footer__left">
             <span>
-              Sitio registrado en API 1 • Revisión <strong>v{site.revision_actual}</strong>
+              Sitio: <strong>{site.nombre}</strong>
             </span>
           </div>
           <div className="pub-modal-footer__right">

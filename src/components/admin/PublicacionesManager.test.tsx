@@ -120,9 +120,9 @@ describe("PublicacionesManager", () => {
       expect(screen.getByText("Artículo Obsoleto de Microservicios")).toBeDefined();
     });
 
-    expect(screen.getByText("v.3")).toBeDefined();
-    expect(screen.getByText("v.1")).toBeDefined();
-    expect(screen.getByText("v.5")).toBeDefined();
+    expect(screen.getByText("Publicada")).toBeDefined();
+    expect(screen.getByText("Borrador")).toBeDefined();
+    expect(screen.getByText("Archivada")).toBeDefined();
   });
 
   it("filters publications by status filter (TODAS, BORRADOR, PUBLICADA, ARCHIVADA)", async () => {
@@ -239,10 +239,14 @@ describe("PublicacionesManager", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Nueva publicación/i }));
 
-    const titleInput = screen.getByLabelText(/Título de la publicación \*/i);
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Nueva publicación/i })).toBeDefined();
+    });
+
+    const titleInput = screen.getByLabelText(/^Título/i);
     fireEvent.change(titleInput, { target: { value: "Nueva Publicación Creada" } });
 
-    const submitBtn = screen.getByRole("button", { name: /Crear Borrador/i });
+    const submitBtn = screen.getByRole("button", { name: /Guardar borrador/i });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {

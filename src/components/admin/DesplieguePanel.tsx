@@ -802,26 +802,72 @@ export function DesplieguePanel({ pollingInterval = 2000 }: DesplieguePanelProps
             )}
           </div>
 
-          {/* Botón Principal: Ejecutar despliegue con Confirmación */}
+          {/* Indicador de Despliegue Automático */}
           <div>
+            <span
+              className="pub-status-pill pub-status-pill--publicada"
+              style={{ fontSize: "0.825rem", padding: "0.35rem 0.85rem" }}
+            >
+              <span className="status-dot" aria-hidden="true" />
+              <span>Publicación automática activa</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Opciones avanzadas de recuperación */}
+        <details
+          className="deploy-recovery-options"
+          style={{
+            marginTop: "1rem",
+            paddingTop: "0.75rem",
+            borderTop: "1px solid var(--border-subtle)",
+          }}
+        >
+          <summary
+            style={{
+              fontSize: "0.825rem",
+              color: "var(--text-muted)",
+              cursor: "pointer",
+              fontWeight: 600,
+            }}
+          >
+            Opciones de recuperación (Re-despliegue manual forzado)
+          </summary>
+          <div
+            style={{
+              marginTop: "0.75rem",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "1rem",
+              background: "var(--bg-secondary)",
+              padding: "0.85rem 1rem",
+              borderRadius: "var(--radius-control)",
+            }}
+          >
+            <p style={{ margin: 0, fontSize: "0.825rem", color: "var(--text-secondary)", maxWidth: "34rem" }}>
+              El CMS publica automáticamente tus cambios al editar o publicar un artículo. Utiliza esta opción únicamente para forzar la re-compilación completa y re-sincronización de tu sitio en Vercel.
+            </p>
             <button
               type="button"
-              className="btn btn--primary"
+              className="btn btn--secondary"
+              aria-label="Ejecutar despliegue"
               onClick={() => setShowConfirmModal(true)}
               disabled={isDeployLocked || !currentSite}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: "0.5rem",
-                padding: "0.55rem 1.15rem",
-                fontSize: "0.9rem",
+                gap: "0.4rem",
+                padding: "0.4rem 0.85rem",
+                fontSize: "0.825rem",
               }}
             >
               <span>{isDeployLocked ? "↻" : "🚀"}</span>
-              <span>{isDeployLocked ? "Despliegue en curso..." : "Ejecutar despliegue"}</span>
+              <span>{isDeployLocked ? "Desplegando..." : "Forzar despliegue"}</span>
             </button>
           </div>
-        </div>
+        </details>
       </div>
 
       {/* 4.5. Flujo de Publicación Automática (Línea de tiempo de 4 pasos) */}
@@ -1134,9 +1180,36 @@ export function DesplieguePanel({ pollingInterval = 2000 }: DesplieguePanelProps
               </thead>
               <tbody>
                 {filteredHistory.map((item) => {
-                  const isDeploy = item.tipo_accion === "DESPLIEGUE_SOLICITADO";
+                  const isDeploy = item.tipo_accion.startsWith("DESPLIEGUE_");
                   const revision = item.metadatos?.revision_sitio != null ? String(item.metadatos.revision_sitio) : "—";
-                  const estado = String(item.metadatos?.estado || item.estado_resultado || "DESCONOCIDO");
+                  
+                  // Mapeo inteligente y veraz de estado
+                  let displayEstado = "PENDIENTE";
+                  const rawMetaEstado = item.metadatos?.estado;
+                  const itemAction = item.tipo_accion;
+                  const resultState = item.estado_resultado;
+
+                  if (
+                    itemAction.endsWith("_COMPLETADO") ||
+                    rawMetaEstado === "DESPLEGADA" ||
+                    rawMetaEstado === "GENERADA" ||
+                    (resultState === "EXITO" && rawMetaEstado !== "FALLIDA" && rawMetaEstado !== "ERROR") ||
+                    ((currentSite?.revision_actual ?? 0) >= Number(revision) && Number(revision) > 0 && resultState === "EXITO")
+                  ) {
+                    displayEstado = isDeploy ? "DESPLEGADA" : "GENERADA";
+                  } else if (
+                    itemAction.endsWith("_FALLIDA") ||
+                    rawMetaEstado === "FALLIDA" ||
+                    rawMetaEstado === "ERROR" ||
+                    resultState === "FALLIDO" ||
+                    resultState === "ERROR"
+                  ) {
+                    displayEstado = "FALLIDA";
+                  } else if (rawMetaEstado === "EN_PROCESO" || resultState === "EN_PROCESO") {
+                    displayEstado = "EN_PROCESO";
+                  } else {
+                    displayEstado = (typeof rawMetaEstado === "string" ? rawMetaEstado : null) || resultState || "PENDIENTE";
+                  }
 
                   return (
                     <tr key={item.actividad_id} style={{ borderBottom: "1px solid var(--border-subtle)" }}>
@@ -1176,24 +1249,28 @@ export function DesplieguePanel({ pollingInterval = 2000 }: DesplieguePanelProps
                             fontSize: "0.7rem",
                             fontWeight: 700,
                             background:
-                              estado === "DESPLEGADA" || estado === "GENERADA" || estado === "EXITO"
+                              displayEstado === "DESPLEGADA" || displayEstado === "GENERADA" || displayEstado === "EXITO"
                                 ? "#DEF7EC"
-                                : estado === "FALLIDA" || estado === "ERROR"
+                                : displayEstado === "FALLIDA" || displayEstado === "ERROR"
                                 ? "#FDE8E8"
-                                : "#FEF08A",
+                                : displayEstado === "EN_PROCESO"
+                                ? "#FEF08A"
+                                : "#F3F4F6",
                             color:
-                              estado === "DESPLEGADA" || estado === "GENERADA" || estado === "EXITO"
+                              displayEstado === "DESPLEGADA" || displayEstado === "GENERADA" || displayEstado === "EXITO"
                                 ? "#03543F"
-                                : estado === "FALLIDA" || estado === "ERROR"
+                                : displayEstado === "FALLIDA" || displayEstado === "ERROR"
                                 ? "#9B1C1C"
-                                : "#713F12",
+                                : displayEstado === "EN_PROCESO"
+                                ? "#713F12"
+                                : "#4B5563",
                           }}
                         >
-                          {estado}
+                          {displayEstado}
                         </span>
                       </td>
                       <td style={{ padding: "0.65rem 0.85rem", textAlign: "right" }}>
-                        {isDeploy && currentSite?.url_publica ? (
+                        {isDeploy && (displayEstado === "DESPLEGADA" || displayEstado === "EXITO") && currentSite?.url_publica ? (
                           <a
                             href={currentSite.url_publica}
                             target="_blank"

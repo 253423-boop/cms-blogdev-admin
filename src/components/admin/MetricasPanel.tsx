@@ -560,10 +560,15 @@ export function MetricasPanel() {
           ) : (
             <div style={{ width: "100%", height: "200px" }}>
               <svg width="100%" height="100%" viewBox="0 0 500 180" preserveAspectRatio="none" style={{ overflow: "visible" }}>
+                {/* Escalas numéricas en el eje Y */}
+                <text x="8" y="16" fill="#94A3B8" fontSize="10" fontFamily="sans-serif" fontWeight="600">{maxViews}</text>
+                <text x="8" y="86" fill="#94A3B8" fontSize="10" fontFamily="sans-serif" fontWeight="600">{Math.round(maxViews / 2)}</text>
+                <text x="8" y="156" fill="#94A3B8" fontSize="10" fontFamily="sans-serif" fontWeight="600">0</text>
+
                 {/* Líneas guía horizontales */}
-                <line x1="0" y1="20" x2="500" y2="20" stroke="#EAE7EC" strokeDasharray="3 3" />
-                <line x1="0" y1="90" x2="500" y2="90" stroke="#EAE7EC" strokeDasharray="3 3" />
-                <line x1="0" y1="160" x2="500" y2="160" stroke="#EAE7EC" />
+                <line x1="38" y1="20" x2="500" y2="20" stroke="#EAE7EC" strokeDasharray="3 3" />
+                <line x1="38" y1="90" x2="500" y2="90" stroke="#EAE7EC" strokeDasharray="3 3" />
+                <line x1="38" y1="160" x2="500" y2="160" stroke="#EAE7EC" />
 
                 {/* Polilínea de Vistas de página (#4A234C) */}
                 <polyline
@@ -574,7 +579,7 @@ export function MetricasPanel() {
                   strokeLinejoin="round"
                   points={trafficChartData
                     .map((d, i) => {
-                      const x = (i / Math.max(trafficChartData.length - 1, 1)) * 480 + 10;
+                      const x = (i / Math.max(trafficChartData.length - 1, 1)) * 450 + 40;
                       const y = 160 - (d.views / maxViews) * 140;
                       return `${x},${y}`;
                     })
@@ -591,7 +596,7 @@ export function MetricasPanel() {
                   strokeLinejoin="round"
                   points={trafficChartData
                     .map((d, i) => {
-                      const x = (i / Math.max(trafficChartData.length - 1, 1)) * 480 + 10;
+                      const x = (i / Math.max(trafficChartData.length - 1, 1)) * 450 + 40;
                       const y = 160 - (d.users / maxViews) * 140;
                       return `${x},${y}`;
                     })
@@ -600,7 +605,7 @@ export function MetricasPanel() {
 
                 {/* Puntos interactivos */}
                 {trafficChartData.map((d, i) => {
-                  const x = (i / Math.max(trafficChartData.length - 1, 1)) * 480 + 10;
+                  const x = (i / Math.max(trafficChartData.length - 1, 1)) * 450 + 40;
                   const y = 160 - (d.views / maxViews) * 140;
                   return (
                     <circle key={d.date} cx={x} cy={y} r="3" fill="#4A234C">
@@ -611,11 +616,19 @@ export function MetricasPanel() {
               </svg>
 
               {/* Etiquetas de fechas en eje X */}
-              <div style={{ display: "flex", justifyContent: "space-between", marginTop: "0.5rem", fontSize: "0.7rem", color: "var(--text-muted)" }}>
-                <span>{trafficChartData[0]?.date}</span>
-                <span>{trafficChartData[Math.floor(trafficChartData.length / 2)]?.date}</span>
-                <span>{trafficChartData[trafficChartData.length - 1]?.date}</span>
-              </div>
+              {trafficChartData.length > 1 ? (
+                <div style={{ display: "flex", justifyContent: "space-between", marginTop: "0.5rem", paddingLeft: "2.5rem", fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                  <span>{trafficChartData[0]?.date}</span>
+                  {trafficChartData.length > 2 && (
+                    <span>{trafficChartData[Math.floor(trafficChartData.length / 2)]?.date}</span>
+                  )}
+                  <span>{trafficChartData[trafficChartData.length - 1]?.date}</span>
+                </div>
+              ) : (
+                <div style={{ textAlign: "center", marginTop: "0.5rem", fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                  <span>{trafficChartData[0]?.date}</span>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -654,14 +667,19 @@ export function MetricasPanel() {
           ) : (
             <div style={{ width: "100%", height: "200px" }}>
               <svg width="100%" height="100%" viewBox="0 0 500 180" preserveAspectRatio="none" style={{ overflow: "visible" }}>
+                {/* Escalas numéricas en el eje Y */}
+                <text x="8" y="16" fill="#94A3B8" fontSize="10" fontFamily="sans-serif" fontWeight="600">{maxImpressions}</text>
+                <text x="8" y="86" fill="#94A3B8" fontSize="10" fontFamily="sans-serif" fontWeight="600">{Math.round(maxImpressions / 2)}</text>
+                <text x="8" y="156" fill="#94A3B8" fontSize="10" fontFamily="sans-serif" fontWeight="600">0</text>
+
                 {/* Líneas guía horizontales */}
-                <line x1="0" y1="20" x2="500" y2="20" stroke="#EAE7EC" strokeDasharray="3 3" />
-                <line x1="0" y1="90" x2="500" y2="90" stroke="#EAE7EC" strokeDasharray="3 3" />
-                <line x1="0" y1="160" x2="500" y2="160" stroke="#EAE7EC" />
+                <line x1="38" y1="20" x2="500" y2="20" stroke="#EAE7EC" strokeDasharray="3 3" />
+                <line x1="38" y1="90" x2="500" y2="90" stroke="#EAE7EC" strokeDasharray="3 3" />
+                <line x1="38" y1="160" x2="500" y2="160" stroke="#EAE7EC" />
 
                 {/* Barras de Clics (#059669) */}
                 {searchChartData.map((d, i) => {
-                  const x = (i / Math.max(searchChartData.length - 1, 1)) * 480 + 7;
+                  const x = (i / Math.max(searchChartData.length - 1, 1)) * 450 + 37;
                   const barHeight = Math.max((d.clicks / (maxImpressions * 0.2)) * 140, 2);
                   return (
                     <rect
@@ -687,7 +705,7 @@ export function MetricasPanel() {
                   strokeLinejoin="round"
                   points={searchChartData
                     .map((d, i) => {
-                      const x = (i / Math.max(searchChartData.length - 1, 1)) * 480 + 10;
+                      const x = (i / Math.max(searchChartData.length - 1, 1)) * 450 + 40;
                       const y = 160 - (d.impressions / maxImpressions) * 140;
                       return `${x},${y}`;
                     })
@@ -696,7 +714,7 @@ export function MetricasPanel() {
 
                 {/* Puntos interactivos de impresiones */}
                 {searchChartData.map((d, i) => {
-                  const x = (i / Math.max(searchChartData.length - 1, 1)) * 480 + 10;
+                  const x = (i / Math.max(searchChartData.length - 1, 1)) * 450 + 40;
                   const y = 160 - (d.impressions / maxImpressions) * 140;
                   return (
                     <circle key={d.date} cx={x} cy={y} r="3" fill="#D97706">
@@ -707,11 +725,19 @@ export function MetricasPanel() {
               </svg>
 
               {/* Fechas en eje X */}
-              <div style={{ display: "flex", justifyContent: "space-between", marginTop: "0.5rem", fontSize: "0.7rem", color: "var(--text-muted)" }}>
-                <span>{searchChartData[0]?.date}</span>
-                <span>{searchChartData[Math.floor(searchChartData.length / 2)]?.date}</span>
-                <span>{searchChartData[searchChartData.length - 1]?.date}</span>
-              </div>
+              {searchChartData.length > 1 ? (
+                <div style={{ display: "flex", justifyContent: "space-between", marginTop: "0.5rem", paddingLeft: "2.5rem", fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                  <span>{searchChartData[0]?.date}</span>
+                  {searchChartData.length > 2 && (
+                    <span>{searchChartData[Math.floor(searchChartData.length / 2)]?.date}</span>
+                  )}
+                  <span>{searchChartData[searchChartData.length - 1]?.date}</span>
+                </div>
+              ) : (
+                <div style={{ textAlign: "center", marginTop: "0.5rem", fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                  <span>{searchChartData[0]?.date}</span>
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -285,6 +285,6 @@ describe("PlantillaManager Component & Standard Template Architecture", () => {
     });
 
     expect(screen.getByText("max-width: 760px")).toBeDefined();
-    expect(screen.getByText(/Estrategias de Compilación Estática/i)).toBeDefined();
+    expect(screen.getByText(/Hoy por fin entendí Jetpack Compose/i)).toBeDefined();
   });
 });

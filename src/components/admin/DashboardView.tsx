@@ -212,7 +212,7 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
           </time>
           <h1 className="welcome-title">Bienvenida, {getUserDisplayName()}</h1>
           <p className="welcome-desc">
-            Gestiona, edita y publica el contenido de tus sitios web independientes.
+            Bienvenida, Ivanna. Gestiona el contenido de tu BlogDev personal de forma sencilla y rápida.
           </p>
         </div>
         {offlineNotice && (
@@ -289,7 +289,7 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
                 ? "Consultando API..."
                 : countsError
                 ? "Servidor en reposo"
-                : "Flujo editorial"}
+                : "Borradores guardados"}
             </span>
           </div>
         </div>
@@ -316,7 +316,7 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
                 ? "Consultando API..."
                 : countsError
                 ? "Servidor en reposo"
-                : "Taxonomía"}
+                : "Temas y categorías"}
             </span>
           </div>
         </div>
@@ -343,7 +343,7 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
               {countsLoading
                 ? "Consultando API..."
                 : monthlyVisits !== null
-                ? "GA4 + Search Console"
+                ? "Visitas del sitio"
                 : "Servidor en reposo"}
             </span>
           </div>
@@ -376,9 +376,11 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
                 <div className="activity-spinner" aria-hidden="true" />
                 <span>Cargando actividad reciente...</span>
               </div>
-            ) : activities.length > 0 ? (
+            ) : activities.filter((item) => !item.tipo_accion.startsWith("CONSTRUCCION_") && !item.tipo_accion.startsWith("DESPLIEGUE_")).length > 0 ? (
               <div className="activity-table-body" role="table" aria-label="Historial de eventos">
-                {activities.map((item) => (
+                {activities
+                  .filter((item) => !item.tipo_accion.startsWith("CONSTRUCCION_") && !item.tipo_accion.startsWith("DESPLIEGUE_"))
+                  .map((item) => (
                   <div key={item.actividad_id} className="activity-table-row" role="row">
                     <div className="activity-col-main" role="cell">
                       <span className="activity-action-label">{formatAction(item.tipo_accion)}</span>
@@ -434,7 +436,7 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
           </header>
 
           <div className="quick-actions-card__list">
-            {/* 1. Botón Principal (Berenjena) */}
+            {/* 1. Redactar publicación */}
             <a className="qa-btn qa-btn--primary" href="/panel/publicaciones/?action=new">
               <span className="qa-btn__icon-box qa-btn__icon-box--primary" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -443,13 +445,13 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
                 </svg>
               </span>
               <div className="qa-btn__text">
-                <span className="qa-btn__title">Nueva publicación</span>
+                <span className="qa-btn__title">Redactar publicación</span>
                 <span className="qa-btn__desc">Crear y redactar artículo</span>
               </div>
             </a>
 
-            {/* 2. Crear borrador (Blanco con borde fino) */}
-            <a className="qa-btn qa-btn--secondary" href="/panel/borradores/?action=new">
+            {/* 2. Ver mis borradores */}
+            <a className="qa-btn qa-btn--secondary" href="/panel/borradores/">
               <span className="qa-btn__icon-box" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 20h9" />
@@ -457,12 +459,12 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
                 </svg>
               </span>
               <div className="qa-btn__text">
-                <span className="qa-btn__title">Crear borrador</span>
-                <span className="qa-btn__desc">Guardar idea preliminar</span>
+                <span className="qa-btn__title">Ver mis borradores</span>
+                <span className="qa-btn__desc">Revisar borradores guardados</span>
               </div>
             </a>
 
-            {/* 3. Nueva categoría (Blanco con borde fino) */}
+            {/* 3. Nueva categoría */}
             <a className="qa-btn qa-btn--secondary" href="/panel/categorias/?action=new">
               <span className="qa-btn__icon-box" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -472,26 +474,29 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
               </span>
               <div className="qa-btn__text">
                 <span className="qa-btn__title">Nueva categoría</span>
-                <span className="qa-btn__desc">Organizar taxonomía</span>
+                <span className="qa-btn__desc">Organizar temas y categorías</span>
               </div>
             </a>
 
-            {/* 4. Ejecutar despliegue (Blanco con borde fino + Confirmación previa) */}
-            <button
-              type="button"
+            {/* 4. Visitar BlogDev en internet */}
+            <a
               className="qa-btn qa-btn--secondary"
-              onClick={() => setDeployModalOpen(true)}
+              href="https://blogdev-ivanna.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
             >
               <span className="qa-btn__icon-box" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="2" y1="12" x2="22" y2="12" />
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
                 </svg>
               </span>
               <div className="qa-btn__text">
-                <span className="qa-btn__title">Ejecutar despliegue</span>
-                <span className="qa-btn__desc">Publicar y generar SSG</span>
+                <span className="qa-btn__title">Visitar BlogDev ↗</span>
+                <span className="qa-btn__desc">Ver sitio web publicado</span>
               </div>
-            </button>
+            </a>
           </div>
         </aside>
       </section>

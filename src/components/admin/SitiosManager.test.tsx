@@ -97,7 +97,7 @@ describe("SitiosManager Component & Site Architecture", () => {
     await waitFor(() => {
       expect(screen.getByRole("dialog")).toBeDefined();
       expect(screen.getByRole("heading", { level: 2, name: "BlogDev" })).toBeDefined();
-      expect(screen.getByText(/Configuración y Metadatos \(API 1\)/i)).toBeDefined();
+      expect(screen.getByText(/Información del Sitio/i)).toBeDefined();
     });
   });
 
@@ -160,10 +160,10 @@ describe("SitiosManager Component & Site Architecture", () => {
     await waitFor(() => {
       const dialog = screen.getByRole("dialog");
       expect(
-        within(dialog).getByText(/Operaciones Permitidas por API 1 \(Modo Solo Consulta\)/i)
+        within(dialog).getByText(/Información de protección y políticas del sitio/i)
       ).toBeDefined();
       expect(
-        within(dialog).getByText(/No existen endpoints para crear sitios.*editar configuración/i)
+        within(dialog).getByText(/La configuración de los sitios web se encuentra protegida/i)
       ).toBeDefined();
     });
   });

@@ -134,9 +134,6 @@ describe("CategoriasManager Component & Taxonomy Flows", () => {
     expect(screen.getByText("1 publicación")).toBeDefined();
     // cat-3 has 0 publications
     expect(screen.getByText("0 publicaciones")).toBeDefined();
-
-    // Revisions
-    expect(screen.getByText("v2")).toBeDefined();
   });
 
   it("filters categories live by search query", async () => {
@@ -242,7 +239,7 @@ describe("CategoriasManager Component & Taxonomy Flows", () => {
     fireEvent.click(editBtn);
 
     expect(screen.getByText(/Editar: Astro & Frontend/i)).toBeDefined();
-    expect(screen.getByText(/Revisión esperada:/i).textContent).toContain("v2");
+    expect(screen.getByText(/Revisión:/i).textContent).toContain("v2");
 
     const nameInput = screen.getByLabelText(/nombre de la categoría/i);
     fireEvent.change(nameInput, { target: { value: "Astro & Fullstack" } });
@@ -302,15 +299,9 @@ describe("CategoriasManager Component & Taxonomy Flows", () => {
     });
 
     // cat-1 has 2 publications
-    const deleteBtn = screen.getByRole("button", { name: /eliminar categoría astro & frontend/i });
-    fireEvent.click(deleteBtn);
-
-    expect(screen.getByText(/¿Eliminar categoría\?/i)).toBeDefined();
-    expect(screen.getByText(/Bloqueo por integridad referencial/i)).toBeDefined();
-    expect(screen.getByText(/publicación\(es\)/i)).toBeDefined();
-
-    const confirmDeleteBtn = screen.getByRole("button", { name: /eliminar definitivamente/i }) as HTMLButtonElement;
-    expect(confirmDeleteBtn.disabled).toBe(true);
+    const deleteBtn = screen.getByRole("button", { name: /eliminar categoría astro & frontend/i }) as HTMLButtonElement;
+    expect(deleteBtn.disabled).toBe(true);
+    expect(deleteBtn.getAttribute("title")).toContain("No se puede eliminar: tiene 2 publicación(es) vinculada(s)");
   });
 
   it("executes category deletion via DELETE endpoint when 0 publications associated", async () => {
