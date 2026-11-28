@@ -824,6 +824,95 @@ export function DesplieguePanel({ pollingInterval = 2000 }: DesplieguePanelProps
         </div>
       </div>
 
+      {/* 4.5. Flujo de Publicación Automática (Línea de tiempo de 4 pasos) */}
+      <div className="card-surface" style={{ padding: "1.25rem 1.5rem", marginBottom: "1.25rem" }}>
+        <h3 style={{ fontSize: "0.85rem", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--brand)", fontWeight: 700, margin: "0 0 1rem" }}>
+          Flujo de Publicación Automática
+        </h3>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", position: "relative" }}>
+          {/* Paso 1: Contenido guardado */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", flex: 1, zIndex: 1 }}>
+            <div style={{ width: "2.1rem", height: "2.1rem", borderRadius: "50%", background: "#DEF7EC", color: "#03543F", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.85rem", marginBottom: "0.35rem" }}>
+              ✓
+            </div>
+            <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--text-primary)" }}>1. Guardado</span>
+            <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>Contenido listo</span>
+          </div>
+
+          <div style={{ flex: 1, height: "2px", background: activeConstruction ? "#DEF7EC" : "var(--border)", margin: "0 -0.5rem 1.25rem" }} />
+
+          {/* Paso 2: Generando sitio web */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", flex: 1, zIndex: 1 }}>
+            <div style={{
+              width: "2.1rem",
+              height: "2.1rem",
+              borderRadius: "50%",
+              background: activeConstruction?.estado === "GENERADA" ? "#DEF7EC" : executionStep === "BUILDING" || activeConstruction?.estado === "EN_PROCESO" ? "#FEF08A" : "var(--bg-secondary)",
+              color: activeConstruction?.estado === "GENERADA" ? "#03543F" : executionStep === "BUILDING" ? "#713F12" : "var(--text-muted)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontWeight: 700,
+              fontSize: "0.85rem",
+              marginBottom: "0.35rem",
+              border: "1px solid var(--border)"
+            }}>
+              {activeConstruction?.estado === "GENERADA" ? "✓" : "2"}
+            </div>
+            <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--text-primary)" }}>2. Generando</span>
+            <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>Astro SSG</span>
+          </div>
+
+          <div style={{ flex: 1, height: "2px", background: activeDeployment?.estado === "DESPLEGADA" ? "#DEF7EC" : "var(--border)", margin: "0 -0.5rem 1.25rem" }} />
+
+          {/* Paso 3: Publicando en Internet */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", flex: 1, zIndex: 1 }}>
+            <div style={{
+              width: "2.1rem",
+              height: "2.1rem",
+              borderRadius: "50%",
+              background: activeDeployment?.estado === "DESPLEGADA" ? "#DEF7EC" : executionStep === "DEPLOYING" || activeDeployment?.estado === "EN_PROCESO" ? "#FEF08A" : "var(--bg-secondary)",
+              color: activeDeployment?.estado === "DESPLEGADA" ? "#03543F" : executionStep === "DEPLOYING" ? "#713F12" : "var(--text-muted)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontWeight: 700,
+              fontSize: "0.85rem",
+              marginBottom: "0.35rem",
+              border: "1px solid var(--border)"
+            }}>
+              {activeDeployment?.estado === "DESPLEGADA" ? "✓" : "3"}
+            </div>
+            <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--text-primary)" }}>3. Publicando</span>
+            <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>Vercel</span>
+          </div>
+
+          <div style={{ flex: 1, height: "2px", background: activeDeployment?.estado === "DESPLEGADA" ? "#DEF7EC" : "var(--border)", margin: "0 -0.5rem 1.25rem" }} />
+
+          {/* Paso 4: Sitio actualizado */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", flex: 1, zIndex: 1 }}>
+            <div style={{
+              width: "2.1rem",
+              height: "2.1rem",
+              borderRadius: "50%",
+              background: activeDeployment?.estado === "DESPLEGADA" ? "#DEF7EC" : "var(--bg-secondary)",
+              color: activeDeployment?.estado === "DESPLEGADA" ? "#03543F" : "var(--text-muted)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontWeight: 700,
+              fontSize: "0.85rem",
+              marginBottom: "0.35rem",
+              border: "1px solid var(--border)"
+            }}>
+              {activeDeployment?.estado === "DESPLEGADA" ? "✓" : "4"}
+            </div>
+            <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--text-primary)" }}>4. En línea</span>
+            <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>Sitio en Internet</span>
+          </div>
+        </div>
+      </div>
+
       {/* 5. Estado Actual del Pipeline (Separación Clara Astro SSG vs Vercel) */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "1.25rem", marginBottom: "1.25rem" }}>
         {/* FASE 1: GENERACIÓN ESTÁTICA ASTRO SSG */}
@@ -867,29 +956,34 @@ export function DesplieguePanel({ pollingInterval = 2000 }: DesplieguePanelProps
             API 2 compila el contenido editorial mediante Astro SSG para producir un artefacto estático inmutable con checksum SHA-256.
           </p>
 
-          <div style={{ background: "var(--bg-secondary)", borderRadius: "var(--radius-control)", padding: "0.85rem", fontSize: "0.8rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-            <div>
-              <span style={{ color: "var(--text-muted)" }}>ID Solicitud: </span>
-              <code>{activeConstruction?.solicitud_id || "—"}</code>
-            </div>
-            <div>
-              <span style={{ color: "var(--text-muted)" }}>Artefacto ID: </span>
-              <code>{activeConstruction?.artefacto_id || "—"}</code>
-            </div>
-            {activeConstruction?.checksum_artefacto && (
+          <details style={{ background: "var(--bg-secondary)", borderRadius: "var(--radius-control)", padding: "0.75rem 1rem", fontSize: "0.8rem", cursor: "pointer" }}>
+            <summary style={{ fontWeight: 600, color: "var(--text-muted)", marginBottom: "0.35rem" }}>
+              Detalles avanzados de compilación
+            </summary>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", marginTop: "0.5rem", cursor: "default" }}>
               <div>
-                <span style={{ color: "var(--text-muted)" }}>Checksum: </span>
-                <code title={activeConstruction.checksum_artefacto}>
-                  {activeConstruction.checksum_artefacto.slice(0, 16)}...
-                </code>
+                <span style={{ color: "var(--text-muted)" }}>ID Solicitud: </span>
+                <code>{activeConstruction?.solicitud_id || "—"}</code>
               </div>
-            )}
-            {activeConstruction?.ultimo_error && (
-              <div style={{ color: "#DC2626", marginTop: "0.25rem" }}>
-                <strong>Error: </strong> {activeConstruction.ultimo_error}
+              <div>
+                <span style={{ color: "var(--text-muted)" }}>Artefacto ID: </span>
+                <code>{activeConstruction?.artefacto_id || "—"}</code>
               </div>
-            )}
-          </div>
+              {activeConstruction?.checksum_artefacto && (
+                <div>
+                  <span style={{ color: "var(--text-muted)" }}>Checksum: </span>
+                  <code title={activeConstruction.checksum_artefacto}>
+                    {activeConstruction.checksum_artefacto.slice(0, 16)}...
+                  </code>
+                </div>
+              )}
+              {activeConstruction?.ultimo_error && (
+                <div style={{ color: "#DC2626", marginTop: "0.25rem" }}>
+                  <strong>Error: </strong> {activeConstruction.ultimo_error}
+                </div>
+              )}
+            </div>
+          </details>
         </div>
 
         {/* FASE 2: ENTREGA Y PUBLICACIÓN EN VERCEL */}
@@ -933,36 +1027,43 @@ export function DesplieguePanel({ pollingInterval = 2000 }: DesplieguePanelProps
             Promueve el artefacto validado hacia el entorno de Vercel y activa el tráfico hacia el dominio oficial.
           </p>
 
-          <div style={{ background: "var(--bg-secondary)", borderRadius: "var(--radius-control)", padding: "0.85rem", fontSize: "0.8rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-            <div>
-              <span style={{ color: "var(--text-muted)" }}>ID Orden: </span>
-              <code>{activeDeployment?.orden_id || "—"}</code>
-            </div>
-            <div>
-              <span style={{ color: "var(--text-muted)" }}>ID Vercel: </span>
-              <code>{activeDeployment?.despliegue_externo_id || "—"}</code>
-            </div>
-            <div>
-              <span style={{ color: "var(--text-muted)" }}>URL Destino: </span>
-              {activeDeployment?.destino_activado || currentSite?.url_publica ? (
-                <a
-                  href={activeDeployment?.destino_activado || currentSite?.url_publica || "#"}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: "var(--brand)", fontWeight: 600, textDecoration: "none" }}
-                >
-                  {activeDeployment?.destino_activado || currentSite?.url_publica} ↗
-                </a>
-              ) : (
-                <span>—</span>
-              )}
-            </div>
-            {activeDeployment?.ultimo_error && (
-              <div style={{ color: "#DC2626", marginTop: "0.25rem" }}>
-                <strong>Error: </strong> {activeDeployment.ultimo_error}
-              </div>
+          <div style={{ marginBottom: "0.75rem", fontSize: "0.85rem" }}>
+            <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.75rem", marginBottom: "0.2rem" }}>URL del Sitio en Internet:</span>
+            {activeDeployment?.destino_activado || currentSite?.url_publica ? (
+              <a
+                href={activeDeployment?.destino_activado || currentSite?.url_publica || "#"}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "var(--brand)", fontWeight: 700, textDecoration: "underline", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+              >
+                <span>{activeDeployment?.destino_activado || currentSite?.url_publica}</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            ) : (
+              <span>—</span>
             )}
           </div>
+
+          <details style={{ background: "var(--bg-secondary)", borderRadius: "var(--radius-control)", padding: "0.75rem 1rem", fontSize: "0.8rem", cursor: "pointer" }}>
+            <summary style={{ fontWeight: 600, color: "var(--text-muted)", marginBottom: "0.35rem" }}>
+              Detalles avanzados de publicación
+            </summary>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", marginTop: "0.5rem", cursor: "default" }}>
+              <div>
+                <span style={{ color: "var(--text-muted)" }}>ID Orden: </span>
+                <code>{activeDeployment?.orden_id || "—"}</code>
+              </div>
+              <div>
+                <span style={{ color: "var(--text-muted)" }}>ID Vercel: </span>
+                <code>{activeDeployment?.despliegue_externo_id || "—"}</code>
+              </div>
+              {activeDeployment?.ultimo_error && (
+                <div style={{ color: "#DC2626", marginTop: "0.25rem" }}>
+                  <strong>Error: </strong> {activeDeployment.ultimo_error}
+                </div>
+              )}
+            </div>
+          </details>
         </div>
       </div>
 

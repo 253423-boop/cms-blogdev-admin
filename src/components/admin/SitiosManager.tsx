@@ -255,52 +255,60 @@ export function SitiosManager() {
 
                 {/* Cuerpo de la Tarjeta (Datos Reales API 1) */}
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-                  {/* UUID */}
-                  <div
+                  {/* UUID (Detalles técnicos colapsables) */}
+                  <details
                     style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: "0.5rem",
                       background: "var(--bg-secondary)",
                       padding: "0.45rem 0.75rem",
                       borderRadius: "6px",
                       border: "1px solid var(--border)",
+                      cursor: "pointer",
                     }}
                   >
-                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 600 }}>
-                      ID:
-                    </span>
-                    <code
+                    <summary style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--text-muted)", marginBottom: "0.25rem" }}>
+                      Identificador técnico (ID)
+                    </summary>
+                    <div
                       style={{
-                        fontSize: "0.75rem",
-                        color: "var(--text-primary)",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "0.5rem",
+                        marginTop: "0.25rem",
+                        cursor: "default",
                       }}
-                      title={site.sitio_id}
                     >
-                      {site.sitio_id}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyId(site.sitio_id)}
-                      style={{
-                        background: "none",
-                        border: 0,
-                        cursor: "pointer",
-                        padding: "0.15rem 0.35rem",
-                        fontSize: "0.75rem",
-                        color: copiedId === site.sitio_id ? "var(--status-success)" : "var(--brand)",
-                        fontWeight: 600,
-                      }}
-                      title="Copiar ID al portapapeles"
-                      aria-label={`Copiar ID de ${site.nombre}`}
-                    >
-                      {copiedId === site.sitio_id ? "✓ Copiado" : "Copiar"}
-                    </button>
-                  </div>
+                      <code
+                        style={{
+                          fontSize: "0.75rem",
+                          color: "var(--text-primary)",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                        title={site.sitio_id}
+                      >
+                        {site.sitio_id}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyId(site.sitio_id)}
+                        style={{
+                          background: "none",
+                          border: 0,
+                          cursor: "pointer",
+                          padding: "0.15rem 0.35rem",
+                          fontSize: "0.75rem",
+                          color: copiedId === site.sitio_id ? "var(--status-success)" : "var(--brand)",
+                          fontWeight: 600,
+                        }}
+                        title="Copiar ID al portapapeles"
+                        aria-label={`Copiar ID de ${site.nombre}`}
+                      >
+                        {copiedId === site.sitio_id ? "✓ Copiado" : "Copiar"}
+                      </button>
+                    </div>
+                  </details>
 
                   {/* URL Pública */}
                   <div style={{ fontSize: "0.85rem" }}>

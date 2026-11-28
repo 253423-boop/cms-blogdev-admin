@@ -425,10 +425,10 @@ export function PrevisualizacionManager() {
           <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", fontSize: "0.825rem", color: "var(--text-secondary)" }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
               <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#4A234C" }} />
-              Plantilla: <strong>Estándar (Fija)</strong>
+              Diseño: <strong>BlogDev</strong>
             </span>
             <span>•</span>
-            <span>Seguridad: <strong>CSP Estricta (Aislada)</strong></span>
+            <span>Vista: <strong>Fiel a producción</strong></span>
           </div>
         </div>
 
@@ -793,7 +793,7 @@ export function PrevisualizacionManager() {
                   <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", fontSize: "0.75rem", color: "var(--text-muted)" }}>
                     <span>Ancho simulado: <strong>{viewport === "desktop" ? "100%" : viewport === "tablet" ? "768 px" : "390 px"}</strong></span>
                     <span>•</span>
-                    <span style={{ color: "var(--status-success)", fontWeight: 600 }}>✓ Sandbox Aislado</span>
+                    <span style={{ color: "var(--brand)", fontWeight: 600 }}>● Vista previa en vivo</span>
                   </div>
                 </div>
 

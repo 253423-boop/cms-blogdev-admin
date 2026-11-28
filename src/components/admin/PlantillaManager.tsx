@@ -350,8 +350,8 @@ export function PlantillaManager() {
               Plantilla {template?.nombre ?? "Estándar"}
             </h2>
             <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-secondary)" }}>
-              Configuración global de tema y dimensiones de lectura para publicaciones editoriales.
-              Gestiona los tokens de presentación consumidos por Astro SSG.
+              Personalización visual del diseño y dimensiones de lectura para tu blog.
+              Los cambios se aplican automáticamente a todas las publicaciones.
             </p>
           </div>
 
@@ -395,73 +395,76 @@ export function PlantillaManager() {
               Parámetros de Estilo y Maquetación
             </h3>
             <p style={{ margin: 0, fontSize: "0.825rem", color: "var(--text-secondary)" }}>
-              Únicamente los campos autorizados por el contrato Pydantic de API 1 pueden modificarse.
+              Ajusta los colores y el ancho de lectura para una experiencia visual óptima.
             </p>
           </header>
 
-          {/* Ficha de Metadatos Inmutables */}
-          <div
+          {/* Ficha de Metadatos Avanzados */}
+          <details
             style={{
               background: "var(--bg-secondary)",
-              padding: "1rem",
+              padding: "0.75rem 1rem",
               borderRadius: "var(--radius-control)",
               border: "1px solid var(--border)",
-              display: "flex",
-              flexDirection: "column",
-              gap: "0.6rem",
               fontSize: "0.825rem",
+              cursor: "pointer",
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ color: "var(--text-muted)" }}>Nombre de Plantilla:</span>
-              <strong style={{ color: "var(--text-primary)" }}>
-                {template?.nombre ?? "Estándar"}{" "}
-                <small style={{ fontWeight: 400, color: "var(--text-muted)" }}>(Inmutable en BD)</small>
-              </strong>
-            </div>
+            <summary style={{ fontWeight: 600, color: "var(--text-muted)", marginBottom: "0.5rem" }}>
+              Detalles avanzados de la plantilla
+            </summary>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem", marginTop: "0.5rem", cursor: "default" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ color: "var(--text-muted)" }}>Nombre de Plantilla:</span>
+                <strong style={{ color: "var(--text-primary)" }}>
+                  {template?.nombre ?? "Estándar"}{" "}
+                  <small style={{ fontWeight: 400, color: "var(--text-muted)" }}>(Fija)</small>
+                </strong>
+              </div>
 
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ color: "var(--text-muted)" }}>Identificador (UUID):</span>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                <code style={{ fontSize: "0.75rem" }}>{template?.plantilla_id ?? "—"}</code>
-                <button
-                  type="button"
-                  onClick={handleCopyId}
-                  style={{
-                    background: "none",
-                    border: 0,
-                    cursor: "pointer",
-                    padding: 0,
-                    fontSize: "0.75rem",
-                    color: copiedId ? "var(--status-success)" : "var(--brand)",
-                    fontWeight: 600,
-                  }}
-                  title="Copiar UUID"
-                >
-                  {copiedId ? "✓" : "Copiar"}
-                </button>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ color: "var(--text-muted)" }}>Identificador (UUID):</span>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                  <code style={{ fontSize: "0.75rem" }}>{template?.plantilla_id ?? "—"}</code>
+                  <button
+                    type="button"
+                    onClick={handleCopyId}
+                    style={{
+                      background: "none",
+                      border: 0,
+                      cursor: "pointer",
+                      padding: 0,
+                      fontSize: "0.75rem",
+                      color: copiedId ? "var(--status-success)" : "var(--brand)",
+                      fontWeight: 600,
+                    }}
+                    title="Copiar UUID"
+                  >
+                    {copiedId ? "✓" : "Copiar"}
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ color: "var(--text-muted)" }}>Estructura de Secciones:</span>
+                <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>
+                  [titulo, contenido] <small style={{ fontWeight: 400, color: "var(--text-muted)" }}>(Estándar fija)</small>
+                </span>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ color: "var(--text-muted)" }}>Sitio Editorial Consumidor:</span>
+                <span style={{ fontWeight: 600, color: "var(--brand)" }}>
+                  {sites.find((s) => s.editorial_habilitado)?.nombre ?? "BlogDev"}
+                </span>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ color: "var(--text-muted)" }}>Revisión Esperada:</span>
+                <span className="pub-rev-badge">v{template?.revision_plantilla ?? 1}</span>
               </div>
             </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ color: "var(--text-muted)" }}>Estructura de Secciones:</span>
-              <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>
-                [titulo, contenido] <small style={{ fontWeight: 400, color: "var(--text-muted)" }}>(Estándar fija)</small>
-              </span>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ color: "var(--text-muted)" }}>Sitio Editorial Consumidor:</span>
-              <span style={{ fontWeight: 600, color: "var(--brand)" }}>
-                {sites.find((s) => s.editorial_habilitado)?.nombre ?? "BlogDev"}
-              </span>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ color: "var(--text-muted)" }}>Revisión Esperada:</span>
-              <span className="pub-rev-badge">v{template?.revision_plantilla ?? 1}</span>
-            </div>
-          </div>
+          </details>
 
           {/* Formulario de Modificación */}
           <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>

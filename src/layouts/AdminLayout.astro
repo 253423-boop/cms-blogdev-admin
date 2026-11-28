@@ -82,9 +82,9 @@ const activeSection = sectionName ?? deriveSection(currentPath);
               />
             </div>
 
-            <div class="topbar__status-badge" title="Estado de conectividad con AWS EC2">
-              <span class="topbar__status-dot" aria-hidden="true"></span>
-              <span>Servidor en reposo</span>
+            <div class="topbar__status-badge" id="topbar-server-badge" title="Estado de conectividad con AWS EC2">
+              <span class="topbar__status-dot" id="topbar-server-dot" aria-hidden="true"></span>
+              <span id="topbar-server-text">Servidor en reposo</span>
             </div>
 
             <div class="topbar__avatar" title="Sesión activa: Administradora" aria-label="Avatar de usuario">
@@ -98,6 +98,32 @@ const activeSection = sectionName ?? deriveSection(currentPath);
         </main>
       </div>
     </div>
+    <script>
+      (function initServerStatus() {
+        const dot = document.getElementById("topbar-server-dot");
+        const text = document.getElementById("topbar-server-text");
+        const badge = document.getElementById("topbar-server-badge");
+        if (!dot || !text || !badge) return;
+
+        fetch("/api1/health")
+          .then((res) => {
+            if (res.ok) {
+              dot.classList.add("topbar__status-dot--connected");
+              text.textContent = "Servidor en línea";
+              badge.title = "Servidor en AWS EC2 conectado y respondiendo (HTTP 200)";
+            } else {
+              dot.classList.remove("topbar__status-dot--connected");
+              text.textContent = "Servidor en reposo";
+              badge.title = "Servidor en reposo";
+            }
+          })
+          .catch(() => {
+            dot.classList.remove("topbar__status-dot--connected");
+            text.textContent = "Servidor en reposo";
+            badge.title = "Servidor en reposo";
+          });
+      })();
+    </script>
   </body>
 </html>
 
