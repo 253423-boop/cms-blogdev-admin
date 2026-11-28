@@ -197,7 +197,11 @@ export function PublicationFormModal({
         }
 
         const res = await updatePublication(publication.publicacion_id, payload);
-        onSuccess(res.publicacion, "Borrador actualizado exitosamente.");
+        const successMsg =
+          publication.estado === "PUBLICADA"
+            ? "Publicación actualizada con éxito. El pipeline automático ha programado su compilación y despliegue."
+            : "Borrador actualizado exitosamente.";
+        onSuccess(res.publicacion, successMsg);
         onClose();
       }
     } catch (err: unknown) {

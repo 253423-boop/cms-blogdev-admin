@@ -188,7 +188,9 @@ export function PublicacionesManager() {
       }
 
       await publishPublication(pub.publicacion_id, pub.revision_publicacion);
-      setActionSuccess(`La publicación "${pub.titulo || 'Sin título'}" ha sido PUBLICADA con éxito.`);
+      setActionSuccess(
+        `La publicación "${pub.titulo || 'Sin título'}" ha sido PUBLICADA con éxito. El pipeline automático ha programado la compilación (Astro SSG) y despliegue a Vercel.`
+      );
       setPublishModalPub(null);
       await loadSiteData(currentSite.sitio_id);
     } catch (err: unknown) {
@@ -222,7 +224,9 @@ export function PublicacionesManager() {
       }
 
       await archivePublication(archiveModalPub.publicacion_id, archiveModalPub.revision_publicacion);
-      setActionSuccess(`La publicación "${archiveModalPub.titulo || 'Sin título'}" ha sido archivada permanentemente.`);
+      setActionSuccess(
+        `La publicación "${archiveModalPub.titulo || 'Sin título'}" ha sido archivada permanentemente. El pipeline automático ha programado la compilación y despliegue del sitio actualizado.`
+      );
       setArchiveModalPub(null);
       await loadSiteData(currentSite.sitio_id);
     } catch (err: unknown) {

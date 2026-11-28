@@ -36,7 +36,7 @@ export function PublicationPublishModal({
         <span className="pub-modal-badge badge--publish">Transición de Estado</span>
         <h3 id="publish-modal-title">¿Publicar este artículo en producción?</h3>
         <p>
-          El borrador <strong>"{publication.titulo || 'Sin título'}"</strong> pasará al estado <strong>PUBLICADA</strong> y quedará listo para ser generado mediante compilación estática (Astro SSG) y desplegado en Vercel.
+          El borrador <strong>"{publication.titulo || 'Sin título'}"</strong> pasará al estado editorial <strong>PUBLICADA</strong>. La acción activará automáticamente el pipeline de compilación (Astro SSG) y despliegue a Vercel, confirmándose como <strong>DESPLEGADA</strong> al finalizar.
         </p>
 
         <div className="pub-checklist">

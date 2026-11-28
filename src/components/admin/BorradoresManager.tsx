@@ -168,7 +168,7 @@ export function BorradoresManager() {
 
       await publishPublication(pub.publicacion_id, pub.revision_publicacion);
       setActionSuccess(
-        `El borrador "${pub.titulo || 'Sin título'}" ha sido publicado con éxito. Ahora se encuentra en el módulo de Publicaciones.`
+        `El borrador "${pub.titulo || 'Sin título'}" ha sido publicado con éxito (estado editorial: PUBLICADA). El pipeline automático ha iniciado la compilación (Astro SSG) y su despliegue a Vercel.`
       );
       setPublishCandidate(null);
       await loadSiteDrafts(currentSite.sitio_id);

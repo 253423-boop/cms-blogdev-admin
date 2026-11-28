@@ -454,6 +454,7 @@ export interface PublicacionListResponse {
 export interface PublicacionMutationResponse {
   publicacion: Publicacion;
   revision_sitio: number;
+  solicitud_construccion_id?: string | null;
 }
 
 export interface PublicacionCreatePayload {
