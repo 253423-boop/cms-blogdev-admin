@@ -15,8 +15,23 @@ import {
   type Publicacion,
   type Sitio,
 } from "../../../lib/api1";
-import { sanitizeEditorialHtml, slugify, SLUG_REGEX } from "./editorial-shared";
+import {
+  assembleVlogSections,
+  parseVlogSections,
+  sanitizeEditorialHtml,
+  slugify,
+  SLUG_REGEX,
+  VLOG_QUESTIONS,
+  type VlogSections,
+} from "./editorial-shared";
 import { PublicationPreviewModal } from "./PublicationPreviewModal";
+
+export type EditorSaveState =
+  | "NUEVO_BORRADOR"
+  | "CAMBIOS_SIN_GUARDAR"
+  | "GUARDANDO"
+  | "GUARDADO"
+  | "ERROR_GUARDADO";
 
 export interface PublicationEditorProps {
   publication?: Publicacion | null;
@@ -26,6 +41,161 @@ export interface PublicationEditorProps {
   onSuccess: (savedPub: Publicacion, message: string) => void;
   offlineMode?: boolean;
   titleOverride?: string;
+}
+
+interface VlogSectionCardProps {
+  index: number;
+  questionKey: keyof VlogSections;
+  title: string;
+  subtitle: string;
+  placeholder: string;
+  value: string;
+  onChange: (val: string) => void;
+}
+
+function VlogSectionCard({
+  index,
+  questionKey,
+  title,
+  subtitle,
+  placeholder,
+  value,
+  onChange,
+}: VlogSectionCardProps) {
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (contentRef.current && contentRef.current.innerHTML !== value) {
+      contentRef.current.innerHTML = value;
+    }
+  }, [value]);
+
+  const executeCommand = (cmd: string, val?: string) => {
+    if (typeof document !== "undefined") {
+      if (contentRef.current) contentRef.current.focus();
+      document.execCommand(cmd, false, val);
+      if (contentRef.current) onChange(contentRef.current.innerHTML);
+    }
+  };
+
+  const insertLinkPrompt = () => {
+    const url = prompt("Introduce la dirección web del enlace (URL segura):", "https://");
+    if (!url || !url.trim()) return;
+    const cleanUrl = url.trim();
+    if (
+      cleanUrl.startsWith("https://") ||
+      cleanUrl.startsWith("http://") ||
+      cleanUrl.startsWith("mailto:") ||
+      cleanUrl.startsWith("/")
+    ) {
+      executeCommand("createLink", cleanUrl);
+    } else {
+      alert("Por seguridad, el enlace debe comenzar con https://, http://, mailto: o una ruta relativa /.");
+    }
+  };
+
+  return (
+    <div className="pub-vlog-card card-surface" data-section={questionKey}>
+      <div className="pub-vlog-card__header">
+        <div className="pub-vlog-card__title-box">
+          <span className="pub-vlog-card__index">{index}</span>
+          <h2 className="pub-vlog-card__title">{title}</h2>
+        </div>
+        <span className="pub-vlog-card__subtitle">{subtitle}</span>
+      </div>
+
+      <div className="pub-editor-toolbar" role="toolbar" aria-label={`Herramientas de formato para ${title}`}>
+        <button
+          type="button"
+          className="tb-btn"
+          title="Párrafo normal"
+          onClick={() => executeCommand("formatBlock", "<p>")}
+        >
+          P
+        </button>
+        <button
+          type="button"
+          className="tb-btn"
+          title="Negrita"
+          onClick={() => executeCommand("bold")}
+        >
+          <strong>B</strong>
+        </button>
+        <button
+          type="button"
+          className="tb-btn"
+          title="Cursiva"
+          onClick={() => executeCommand("italic")}
+        >
+          <em>I</em>
+        </button>
+        <span className="tb-divider" />
+        <button
+          type="button"
+          className="tb-btn"
+          title="Lista con viñetas"
+          onClick={() => executeCommand("insertUnorderedList")}
+        >
+          • Lista
+        </button>
+        <button
+          type="button"
+          className="tb-btn"
+          title="Lista numerada"
+          onClick={() => executeCommand("insertOrderedList")}
+        >
+          1. Lista
+        </button>
+        <button
+          type="button"
+          className="tb-btn"
+          title="Cita textual"
+          onClick={() => executeCommand("formatBlock", "<blockquote>")}
+        >
+          “ Cita
+        </button>
+        <button
+          type="button"
+          className="tb-btn"
+          title="Bloque de código"
+          onClick={() => executeCommand("formatBlock", "<pre>")}
+        >
+          &lt;/&gt;
+        </button>
+        <span className="tb-divider" />
+        <button
+          type="button"
+          className="tb-btn"
+          title="Insertar enlace"
+          onClick={insertLinkPrompt}
+        >
+          🔗 Enlace
+        </button>
+        <button
+          type="button"
+          className="tb-btn"
+          title="Limpiar formato"
+          onClick={() => executeCommand("removeFormat")}
+        >
+          ✕ Limpiar
+        </button>
+      </div>
+
+      <div
+        ref={contentRef}
+        className="pub-vlog-wysiwyg"
+        contentEditable
+        suppressContentEditableWarning
+        onInput={() => {
+          if (contentRef.current) {
+            onChange(contentRef.current.innerHTML);
+          }
+        }}
+        data-placeholder={placeholder}
+        aria-label={`Respuesta a ${title}`}
+      />
+    </div>
+  );
 }
 
 export function PublicationEditor({
@@ -45,7 +215,28 @@ export function PublicationEditor({
   const [formCategoriaId, setFormCategoriaId] = useState(
     isCreate ? categories[0]?.categoria_id ?? "" : publication?.categoria_id ?? ""
   );
+
+  // Fecha editorial (para visualización y orden cronológico)
+  const [formFechaEditorial, setFormFechaEditorial] = useState<string>(() => {
+    if (publication?.creada_en) {
+      try {
+        return publication.creada_en.split("T")[0];
+      } catch {
+        return new Date().toISOString().split("T")[0];
+      }
+    }
+    return new Date().toISOString().split("T")[0];
+  });
+
+  // 4 Secciones estructuradas del Vlog
+  const initialParsedSections = useMemo(
+    () => parseVlogSections(publication?.contenido ?? ""),
+    [publication?.contenido]
+  );
+  const [vlogSections, setVlogSections] = useState<VlogSections>(initialParsedSections);
   const [formContenido, setFormContenido] = useState(isCreate ? "" : publication?.contenido ?? "");
+
+  // Imagen de portada
   const [formImagenPortada, setFormImagenPortada] = useState<string>(
     isCreate ? "" : publication?.imagen_portada ?? ""
   );
@@ -53,7 +244,10 @@ export function PublicationEditor({
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [customImageUrl, setCustomImageUrl] = useState("");
 
-  // Estados de control
+  // Estados de control y guardado
+  const [saveStatus, setSaveStatus] = useState<EditorSaveState>(
+    isCreate ? "NUEVO_BORRADOR" : "GUARDADO"
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccessMessage, setFormSuccessMessage] = useState<string | null>(null);
   const [formConflict, setFormConflict] = useState(false);
@@ -65,7 +259,6 @@ export function PublicationEditor({
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const editorRef = useRef<HTMLDivElement>(null);
 
   // Valores iniciales para detectar cambios sin guardar
   const initialValues = useRef({
@@ -74,6 +267,10 @@ export function PublicationEditor({
     categoria_id: isCreate ? categories[0]?.categoria_id ?? "" : publication?.categoria_id ?? "",
     contenido: isCreate ? "" : publication?.contenido ?? "",
     imagen_portada: isCreate ? "" : publication?.imagen_portada ?? "",
+    secHicimos: initialParsedSections.secHicimos,
+    secAprendi: initialParsedSections.secAprendi,
+    secCosto: initialParsedSections.secCosto,
+    secQuedo: initialParsedSections.secQuedo,
   });
 
   // Detección de cambios sin guardar
@@ -82,58 +279,42 @@ export function PublicationEditor({
       formTitulo !== initialValues.current.titulo ||
       formSlug !== initialValues.current.slug ||
       formCategoriaId !== initialValues.current.categoria_id ||
-      formContenido !== initialValues.current.contenido ||
-      formImagenPortada !== initialValues.current.imagen_portada
+      formImagenPortada !== initialValues.current.imagen_portada ||
+      vlogSections.secHicimos !== initialValues.current.secHicimos ||
+      vlogSections.secAprendi !== initialValues.current.secAprendi ||
+      vlogSections.secCosto !== initialValues.current.secCosto ||
+      vlogSections.secQuedo !== initialValues.current.secQuedo ||
+      formContenido !== initialValues.current.contenido
     );
-  }, [formTitulo, formSlug, formCategoriaId, formContenido, formImagenPortada]);
+  }, [formTitulo, formSlug, formCategoriaId, formImagenPortada, vlogSections, formContenido]);
 
-  // Sincronizar editor visual
+  // Actualizar saveStatus al modificar campos
   useEffect(() => {
-    if (editorRef.current && !htmlCodeMode) {
-      if (editorRef.current.innerHTML !== formContenido) {
-        editorRef.current.innerHTML = formContenido;
-      }
-    }
-  }, [htmlCodeMode]);
-
-  // Actualizar contenido desde el editor visual
-  const handleEditorInput = () => {
-    if (editorRef.current) {
-      const html = editorRef.current.innerHTML;
-      setFormContenido(html);
-    }
-  };
-
-  // Comandos de formato
-  const executeEditorCommand = (command: string, value: string | undefined = undefined) => {
-    if (typeof document !== "undefined") {
-      document.execCommand(command, false, value);
-      handleEditorInput();
-      if (editorRef.current) editorRef.current.focus();
-    }
-  };
-
-  const applyFormatBlock = (tag: "p" | "h2" | "h3" | "h4" | "blockquote" | "pre") => {
-    executeEditorCommand("formatBlock", `<${tag}>`);
-  };
-
-  const insertLinkPrompt = () => {
-    const url = prompt("Introduce la dirección web del enlace (URL segura):", "https://");
-    if (!url || !url.trim()) return;
-    const cleanUrl = url.trim();
-    if (
-      cleanUrl.startsWith("https://") ||
-      cleanUrl.startsWith("http://") ||
-      cleanUrl.startsWith("mailto:") ||
-      cleanUrl.startsWith("/")
-    ) {
-      executeEditorCommand("createLink", cleanUrl);
+    if (isSaving || isPublishing) return;
+    if (hasUnsavedChanges) {
+      setSaveStatus("CAMBIOS_SIN_GUARDAR");
     } else {
-      alert("Por seguridad, el enlace debe comenzar con https://, http://, mailto: o una ruta relativa /.");
+      setSaveStatus(isCreate ? "NUEVO_BORRADOR" : "GUARDADO");
     }
+  }, [hasUnsavedChanges, isCreate, isSaving, isPublishing]);
+
+  // Manejar cambio en alguna sección del Vlog
+  const handleSectionChange = (key: keyof VlogSections, val: string) => {
+    const updated = { ...vlogSections, [key]: val };
+    setVlogSections(updated);
+    const assembled = assembleVlogSections(updated);
+    setFormContenido(assembled);
   };
 
-  // Compresión y manejo de imagen de portada
+  // Manejar edición directa en modo HTML
+  const handleHtmlCodeChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    const raw = e.target.value;
+    setFormContenido(raw);
+    const reParsed = parseVlogSections(raw);
+    setVlogSections(reParsed);
+  };
+
+  // Compresión y manejo de imagen de portada (WebP < 1600px, 85%)
   const compressImageToWebP = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -182,6 +363,7 @@ export function PublicationEditor({
 
     try {
       setIsSaving(true);
+      setSaveStatus("GUARDANDO");
       const webpUrl = await compressImageToWebP(file);
       setFormImagenPortada(webpUrl);
       setFormError(null);
@@ -217,11 +399,14 @@ export function PublicationEditor({
     setFormError(null);
     setFormConflict(false);
 
-    const cleanHtml = sanitizeEditorialHtml(formContenido);
+    // Si las secciones tienen contenido, ensamblar; si no, usar formContenido
+    const currentHtml = assembleVlogSections(vlogSections) || formContenido;
+    const cleanHtml = sanitizeEditorialHtml(currentHtml);
     const finalSlug = formSlug.trim() || slugify(formTitulo) || undefined;
 
     if (publication?.estado !== "PUBLICADA" && finalSlug && !SLUG_REGEX.test(finalSlug)) {
       setFormError("La dirección web (slug) solo puede contener letras minúsculas, números y guiones.");
+      setSaveStatus("ERROR_GUARDADO");
       return undefined;
     }
 
@@ -238,7 +423,7 @@ export function PublicationEditor({
             categoria_id: formCategoriaId || null,
             plantilla_id: "00000000-0000-0000-0000-000000000000",
             revision_publicacion: 1,
-            creada_en: new Date().toISOString(),
+            creada_en: formFechaEditorial ? `${formFechaEditorial}T12:00:00Z` : new Date().toISOString(),
             actualizada_en: new Date().toISOString(),
           }
         : {
@@ -295,7 +480,9 @@ export function PublicationEditor({
     if (e) e.preventDefault();
     if (isSaving || isPublishing) return;
     setIsSaving(true);
+    setSaveStatus("GUARDANDO");
     setFormSuccessMessage(null);
+
     try {
       const saved = await savePublicationInternal();
       if (saved) {
@@ -305,10 +492,16 @@ export function PublicationEditor({
           categoria_id: formCategoriaId,
           contenido: formContenido,
           imagen_portada: formImagenPortada,
+          secHicimos: vlogSections.secHicimos,
+          secAprendi: vlogSections.secAprendi,
+          secCosto: vlogSections.secCosto,
+          secQuedo: vlogSections.secQuedo,
         };
+        setSaveStatus("GUARDADO");
         onSuccess(saved, isCreate ? "Borrador guardado exitosamente." : "Cambios guardados con éxito.");
       }
     } catch (err: unknown) {
+      setSaveStatus("ERROR_GUARDADO");
       if (err instanceof ApiError && err.status === 409) {
         setFormConflict(true);
         setFormError(
@@ -336,7 +529,9 @@ export function PublicationEditor({
     }
 
     setIsPublishing(true);
+    setSaveStatus("GUARDANDO");
     setFormError(null);
+
     try {
       const saved = await savePublicationInternal();
       if (!saved) return;
@@ -347,23 +542,27 @@ export function PublicationEditor({
           estado: "PUBLICADA",
           revision_publicacion: saved.revision_publicacion + 1,
         };
+        setSaveStatus("GUARDADO");
         onSuccess(publishedMock, "Artículo publicado exitosamente en internet (Modo demostración).");
         return;
       }
 
       if (saved.estado === "PUBLICADA") {
+        setSaveStatus("GUARDADO");
         onSuccess(
           saved,
           "Artículo actualizado con éxito. El pipeline automático ha programado la compilación y despliegue del sitio."
         );
       } else {
         const publishRes = await publishPublication(saved.publicacion_id, saved.revision_publicacion);
+        setSaveStatus("GUARDADO");
         onSuccess(
           publishRes.publicacion,
           "¡Artículo publicado con éxito! Se ha generado la compilación automática y el despliegue a Vercel."
         );
       }
     } catch (err: unknown) {
+      setSaveStatus("ERROR_GUARDADO");
       const msg = err instanceof ApiError ? err.message : "Error al publicar el artículo.";
       setFormError(msg);
     } finally {
@@ -381,18 +580,19 @@ export function PublicationEditor({
   };
 
   // Publicación temporal para previsualización inmediata
+  const assembledPreviewHtml = assembleVlogSections(vlogSections) || formContenido;
   const currentPreviewPub: Publicacion = {
     publicacion_id: publication?.publicacion_id ?? "temp-preview",
     sitio_id: site?.sitio_id ?? "",
     titulo: formTitulo || "Sin título",
     slug: formSlug || slugify(formTitulo) || "previsualizacion",
-    contenido: formContenido,
+    contenido: assembledPreviewHtml,
     imagen_portada: formImagenPortada || null,
     categoria_id: formCategoriaId || null,
     plantilla_id: publication?.plantilla_id ?? "00000000-0000-0000-0000-000000000000",
     estado: publication?.estado ?? "BORRADOR",
     revision_publicacion: publication?.revision_publicacion ?? 1,
-    creada_en: publication?.creada_en ?? new Date().toISOString(),
+    creada_en: formFechaEditorial ? `${formFechaEditorial}T12:00:00Z` : publication?.creada_en ?? new Date().toISOString(),
     actualizada_en: new Date().toISOString(),
   };
 
@@ -413,7 +613,13 @@ export function PublicationEditor({
           <div className="pub-editor-topbar__title-box">
             <span className={`pub-status-pill pub-status-pill--${(publication?.estado ?? "BORRADOR").toLowerCase()}`}>
               <span className="status-dot" aria-hidden="true" />
-              {isCreate ? "Nuevo borrador" : publication?.estado === "PUBLICADA" ? "Publicada" : publication?.estado === "ARCHIVADA" ? "Archivada" : "Borrador"}
+              {isCreate
+                ? "Nuevo borrador"
+                : publication?.estado === "PUBLICADA"
+                ? "Publicada"
+                : publication?.estado === "ARCHIVADA"
+                ? "Archivada"
+                : "Borrador"}
             </span>
             <h1 className="pub-editor-main-heading">
               {titleOverride || (isCreate ? "Nueva publicación" : `Editar publicación`)}
@@ -422,13 +628,30 @@ export function PublicationEditor({
         </div>
 
         <div className="pub-editor-topbar__right">
-          {hasUnsavedChanges ? (
+          {/* BADGE DE ESTADO REAL DE GUARDADO */}
+          {saveStatus === "NUEVO_BORRADOR" && (
+            <span className="pub-new-badge" title="Formulario nuevo sin guardar">
+              ○ Nuevo borrador
+            </span>
+          )}
+          {saveStatus === "CAMBIOS_SIN_GUARDAR" && (
             <span className="pub-unsaved-badge" title="Hay cambios no guardados en el artículo">
               ● Cambios sin guardar
             </span>
-          ) : (
+          )}
+          {saveStatus === "GUARDANDO" && (
+            <span className="pub-saving-badge" title="Guardando cambios en el servidor...">
+              ↻ Guardando...
+            </span>
+          )}
+          {saveStatus === "GUARDADO" && (
             <span className="pub-saved-badge" title="Todos los cambios están guardados">
               ✓ Guardado
+            </span>
+          )}
+          {saveStatus === "ERROR_GUARDADO" && (
+            <span className="pub-error-badge" title="No se pudieron guardar los cambios">
+              ✕ No se pudieron guardar los cambios
             </span>
           )}
 
@@ -469,7 +692,12 @@ export function PublicationEditor({
 
       {/* ALERTAS DE ERROR O CONFLICTO */}
       {formError && (
-        <div className={`pub-editor-alert ${formConflict ? "pub-editor-alert--conflict" : "pub-editor-alert--error"}`} role="alert">
+        <div
+          className={`pub-editor-alert ${
+            formConflict ? "pub-editor-alert--conflict" : "pub-editor-alert--error"
+          }`}
+          role="alert"
+        >
           <p>{formError}</p>
         </div>
       )}
@@ -480,7 +708,7 @@ export function PublicationEditor({
         </div>
       )}
 
-      {/* 2. CUERPO PRINCIPAL: ESPACIO DE REDACCIÓN AMPLIO + PANEL LATERAL */}
+      {/* 2. CUERPO PRINCIPAL: ESTRUCTURA DE VLOG EN 4 SECCIONES + PANEL LATERAL */}
       <div className="pub-editor-layout">
         {/* COLUMNA PRINCIPAL DE ESCRITURA */}
         <main className="pub-editor-writing-surface">
@@ -495,7 +723,7 @@ export function PublicationEditor({
               required
               maxLength={150}
               className="pub-editor-title-input"
-              placeholder="Escribe el título de tu artículo..."
+              placeholder="Escribe el título de tu publicación..."
               aria-label="Título del artículo"
               value={formTitulo}
               onChange={(e) => {
@@ -508,57 +736,54 @@ export function PublicationEditor({
             />
           </div>
 
-          {/* BARRA DE HERRAMIENTAS Y ÁREA WYSIWYG */}
-          <div className="pub-editor-card card-surface">
-            <div className="pub-editor-toolbar" role="toolbar" aria-label="Herramientas de formato editorial">
-              <button type="button" className="tb-btn" title="Párrafo normal" onClick={() => applyFormatBlock("p")}>P</button>
-              <button type="button" className="tb-btn" title="Encabezado H2" onClick={() => applyFormatBlock("h2")}>H2</button>
-              <button type="button" className="tb-btn" title="Subtítulo H3" onClick={() => applyFormatBlock("h3")}>H3</button>
-              <button type="button" className="tb-btn" title="Subtítulo H4" onClick={() => applyFormatBlock("h4")}>H4</button>
-              <span className="tb-divider" />
-              <button type="button" className="tb-btn" title="Negrita" onClick={() => executeEditorCommand("bold")}><strong>B</strong></button>
-              <button type="button" className="tb-btn" title="Cursiva" onClick={() => executeEditorCommand("italic")}><em>I</em></button>
-              <span className="tb-divider" />
-              <button type="button" className="tb-btn" title="Lista con viñetas" onClick={() => executeEditorCommand("insertUnorderedList")}>• Lista</button>
-              <button type="button" className="tb-btn" title="Lista numerada" onClick={() => executeEditorCommand("insertOrderedList")}>1. Lista</button>
-              <button type="button" className="tb-btn" title="Cita textual" onClick={() => applyFormatBlock("blockquote")}>“ Cita</button>
-              <button type="button" className="tb-btn" title="Bloque de código" onClick={() => applyFormatBlock("pre")}>&lt;/&gt;</button>
-              <span className="tb-divider" />
-              <button type="button" className="tb-btn" title="Insertar enlace" onClick={insertLinkPrompt}>🔗 Enlace</button>
-              <button type="button" className="tb-btn" title="Deshacer acción" onClick={() => executeEditorCommand("undo")}>↺</button>
-              <button type="button" className="tb-btn" title="Rehacer acción" onClick={() => executeEditorCommand("redo")}>↻</button>
-              <button type="button" className="tb-btn" title="Limpiar formato" onClick={() => executeEditorCommand("removeFormat")}>✕ Limpiar</button>
+          {!htmlCodeMode ? (
+            /* 4 TARJETAS ESTRUCTURADAS DE PREGUNTAS DEL VLOG */
+            <div className="pub-vlog-sections" role="region" aria-label="Secciones del Vlog">
+              {VLOG_QUESTIONS.map((q, idx) => (
+                <VlogSectionCard
+                  key={q.key}
+                  index={idx + 1}
+                  questionKey={q.key}
+                  title={q.title}
+                  subtitle={q.subtitle}
+                  placeholder={q.placeholder}
+                  value={vlogSections[q.key]}
+                  onChange={(val) => handleSectionChange(q.key, val)}
+                />
+              ))}
             </div>
-
-            {!htmlCodeMode ? (
-              <div
-                ref={editorRef}
-                className="pub-wysiwyg-area pub-wysiwyg-area--spacious"
-                contentEditable
-                suppressContentEditableWarning
-                onInput={handleEditorInput}
-                data-placeholder="Escribe el contenido de tu publicación aquí..."
-                aria-label="Contenido del artículo"
-              />
-            ) : (
+          ) : (
+            /* MODO DE EDICIÓN DE CÓDIGO HTML COMPLETO */
+            <div className="pub-editor-card card-surface">
+              <div className="pub-editor-header">
+                <label htmlFor="editor-pub-html-raw">Código HTML Completo Ensamblado</label>
+                <button
+                  type="button"
+                  className="btn btn--subtle btn--sm"
+                  onClick={() => setHtmlCodeMode(false)}
+                >
+                  Volver al editor estructurado
+                </button>
+              </div>
               <textarea
+                id="editor-pub-html-raw"
                 className="pub-html-area pub-html-area--spacious"
                 value={formContenido}
-                onChange={(e) => setFormContenido(e.target.value)}
+                onChange={handleHtmlCodeChange}
                 rows={18}
-                placeholder="<p>Escribe tu código HTML aquí...</p>"
-                aria-label="Editor de código HTML estándar"
+                placeholder="<h2>¿Qué hicimos hoy?</h2><p>...</p>"
+                aria-label="Editor de código HTML completo"
               />
-            )}
-          </div>
+            </div>
+          )}
         </main>
 
         {/* PANEL DE CONFIGURACIÓN LATERAL */}
         <aside className="pub-editor-sidebar">
-          {/* TARJETA 1: SITIO Y CATEGORÍA */}
+          {/* TARJETA 1: ORGANIZACIÓN & FECHA */}
           <div className="card-surface pub-sidebar-card">
             <h3 className="pub-sidebar-title">Organización</h3>
-            
+
             <div className="pub-field-group">
               <label htmlFor="editor-pub-sitio">Sitio web de destino</label>
               <div className="pub-static-value" id="editor-pub-sitio">
@@ -585,12 +810,26 @@ export function PublicationEditor({
                 ))}
               </select>
             </div>
+
+            <div className="pub-field-group" style={{ marginTop: "0.5rem" }}>
+              <label htmlFor="editor-pub-date">Fecha de publicación</label>
+              <input
+                id="editor-pub-date"
+                type="date"
+                value={formFechaEditorial}
+                onChange={(e) => setFormFechaEditorial(e.target.value)}
+                className="pub-input-sm"
+              />
+              <small className="field-hint">
+                Determina el orden cronológico en la página principal y el archivo.
+              </small>
+            </div>
           </div>
 
           {/* TARJETA 2: IMAGEN DE PORTADA */}
           <div className="card-surface pub-sidebar-card">
             <h3 className="pub-sidebar-title">Imagen de portada</h3>
-            
+
             {formImagenPortada ? (
               <div className="pub-cover-preview-box">
                 <img
@@ -660,7 +899,11 @@ export function PublicationEditor({
                         <button type="button" className="btn btn--sm btn--primary" onClick={handleApplyCustomUrl}>
                           Aplicar URL
                         </button>
-                        <button type="button" className="btn btn--sm btn--subtle" onClick={() => setShowUrlInput(false)}>
+                        <button
+                          type="button"
+                          className="btn btn--sm btn--subtle"
+                          onClick={() => setShowUrlInput(false)}
+                        >
                           Cancelar
                         </button>
                       </div>

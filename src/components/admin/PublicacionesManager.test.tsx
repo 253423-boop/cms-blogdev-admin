@@ -170,7 +170,7 @@ describe("PublicacionesManager", () => {
       expect(screen.getByText("Arquitectura Hexagonal con Astro y FastAPI")).toBeDefined();
     });
 
-    const searchInput = screen.getByPlaceholderText(/Buscar por título o slug/i);
+    const searchInput = screen.getByPlaceholderText(/Buscar publicación/i);
     fireEvent.change(searchInput, { target: { value: "Hexagonal" } });
 
     expect(screen.getByText("Arquitectura Hexagonal con Astro y FastAPI")).toBeDefined();

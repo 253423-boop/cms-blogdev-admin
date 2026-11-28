@@ -455,7 +455,8 @@ export function PublicacionesManager() {
             <input
               type="search"
               className="pub-search-input"
-              placeholder="Buscar por título o slug..."
+              placeholder="Buscar publicación..."
+              aria-label="Buscar publicación"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);

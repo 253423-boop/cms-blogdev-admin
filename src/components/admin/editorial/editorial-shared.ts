@@ -69,9 +69,32 @@ export const PREVIEW_CATEGORIES: Categoria[] = [
     descripcion: "Patrones de autenticación segura, CSRF y mitigación de vulnerabilidades.",
     revision_categoria: 1,
   },
+  {
+    categoria_id: "c4444444-4444-4444-4444-444444444444",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    nombre: "Aplicaciones Móviles",
+    slug: "aplicaciones-moviles",
+    descripcion: "Fundamentos de desarrollo Android, Kotlin y Jetpack Compose.",
+    revision_categoria: 1,
+  },
 ];
 
 export const PREVIEW_PUBLICATIONS: Publicacion[] = [
+  {
+    publicacion_id: "p0000000-jetpack-compose-000000000001",
+    sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
+    titulo: "Hoy por fin entendí Jetpack Compose.",
+    slug: "jetpack-compose",
+    imagen_portada: "/img/jetpack-compose.webp",
+    contenido:
+      "<h2>¿Qué hicimos hoy?</h2>\n<p>En la clase de Aplicaciones Móviles continuamos trabajando con Jetpack Compose. Realizamos algunos ejercicios en Android Studio para practicar la creación de interfaces y entender mejor cómo funcionan los composables, el estado y la recomposición.</p>\n\n<h2>¿Qué aprendí?</h2>\n<p>Aprendí que los composables son funciones de Kotlin que se utilizan para construir los elementos de una interfaz en Jetpack Compose. También entendí que cuando cambia el estado de algún elemento, Compose puede realizar una recomposición para actualizar únicamente lo necesario en la pantalla.</p>\n\n<h2>¿Qué me costó?</h2>\n<p>Lo que más me costó fue entender cuándo ocurre una recomposición y cuál es la diferencia con la composición inicial. Al principio ambos conceptos me parecían muy similares, pero con los ejemplos de clase pude comprender mejor cómo se relacionan con los cambios de estado.</p>\n\n<h2>¿Con qué me quedo?</h2>\n<p>Me quedo con una idea mucho más clara de cómo Jetpack Compose construye y actualiza una interfaz. Todavía necesito practicar más, pero ahora entiendo mejor la relación entre los composables, el estado y la recomposición, y quiero aplicar estos conceptos en próximas prácticas de Android.</p>",
+    estado: "PUBLICADA",
+    categoria_id: "c4444444-4444-4444-4444-444444444444",
+    plantilla_id: "00000000-0000-0000-0000-000000000000",
+    revision_publicacion: 1,
+    creada_en: "2026-09-13T10:00:00Z",
+    actualizada_en: "2026-09-13T10:00:00Z",
+  },
   {
     publicacion_id: "p1111111-0001-4000-8000-000000000001",
     sitio_id: "d3b07384-d113-4b6e-9024-5d8f92b77a01",
@@ -131,6 +154,192 @@ export const PREVIEW_PUBLICATIONS: Publicacion[] = [
 ];
 
 export const SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+export interface VlogSections {
+  secHicimos: string;
+  secAprendi: string;
+  secCosto: string;
+  secQuedo: string;
+}
+
+export const VLOG_QUESTIONS = [
+  {
+    key: "secHicimos" as const,
+    title: "¿Qué hicimos hoy?",
+    subtitle: "Actividades, proyectos o ejercicios prácticos desarrollados en la jornada.",
+    placeholder: "Describe las actividades, proyectos o ejercicios que realizaste hoy...",
+  },
+  {
+    key: "secAprendi" as const,
+    title: "¿Qué aprendí?",
+    subtitle: "Nuevos conceptos técnicos, metodologías o herramientas asimiladas.",
+    placeholder: "Explica los nuevos conceptos, técnicas o patrones aprendidos...",
+  },
+  {
+    key: "secCosto" as const,
+    title: "¿Qué me costó?",
+    subtitle: "Desafíos, errores, dudas o bloqueos superados durante el desarrollo.",
+    placeholder: "Menciona las dificultades o errores que enfrentaste y cómo los resolviste...",
+  },
+  {
+    key: "secQuedo" as const,
+    title: "¿Con qué me quedo?",
+    subtitle: "Conclusiones finales, aprendizajes clave y siguientes pasos a seguir.",
+    placeholder: "Resume tus principales conclusiones y qué aplicarás en futuros proyectos...",
+  },
+] as const;
+
+export function assembleVlogSections(sections: VlogSections): string {
+  const parts: string[] = [];
+
+  const addPart = (title: string, rawHtml: string) => {
+    const trimmed = rawHtml ? rawHtml.trim() : "";
+    if (!trimmed || trimmed === "<p></p>" || trimmed === "<p><br></p>" || trimmed === "<br>") {
+      return;
+    }
+    parts.push(`<h2>${title}</h2>\n${trimmed}`);
+  };
+
+  addPart("¿Qué hicimos hoy?", sections.secHicimos);
+  addPart("¿Qué aprendí?", sections.secAprendi);
+  addPart("¿Qué me costó?", sections.secCosto);
+  addPart("¿Con qué me quedo?", sections.secQuedo);
+
+  return parts.join("\n\n");
+}
+
+export function parseVlogSections(rawHtml: string): VlogSections {
+  const result: VlogSections = {
+    secHicimos: "",
+    secAprendi: "",
+    secCosto: "",
+    secQuedo: "",
+  };
+
+  if (!rawHtml || !rawHtml.trim()) {
+    return result;
+  }
+
+  // Si estamos en un entorno con DOM (navegador o jsdom)
+  if (typeof window !== "undefined" && typeof DOMParser !== "undefined") {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(rawHtml, "text/html");
+
+      // 1. Verificar si está estructurado con <section> (como en jetpack-compose.html original)
+      const sections = Array.from(doc.querySelectorAll("section"));
+      let matchedBySection = false;
+
+      if (sections.length > 0) {
+        for (const sec of sections) {
+          const h = sec.querySelector("h2, h3, h4");
+          const text = (h?.textContent || sec.getAttribute("aria-labelledby") || "").toLowerCase();
+          
+          const clone = sec.cloneNode(true) as HTMLElement;
+          const cloneH = clone.querySelector("h2, h3, h4");
+          if (cloneH) cloneH.remove();
+          const inner = clone.innerHTML.trim();
+
+          if (text.includes("hicimos")) {
+            result.secHicimos = inner;
+            matchedBySection = true;
+          } else if (text.includes("aprend")) {
+            result.secAprendi = inner;
+            matchedBySection = true;
+          } else if (text.includes("cost")) {
+            result.secCosto = inner;
+            matchedBySection = true;
+          } else if (text.includes("qued")) {
+            result.secQuedo = inner;
+            matchedBySection = true;
+          }
+        }
+      }
+
+      if (matchedBySection) {
+        return result;
+      }
+
+      // 2. Buscar encabezados <h2> (o <h3>/<h4>) en el cuerpo
+      const headings = Array.from(doc.body.querySelectorAll("h2, h3, h4"));
+      if (headings.length > 0) {
+        let hasVlogHeadings = false;
+
+        headings.forEach((heading) => {
+          const text = (heading.textContent || "").toLowerCase();
+          let targetKey: keyof VlogSections | null = null;
+
+          if (text.includes("hicimos")) targetKey = "secHicimos";
+          else if (text.includes("aprend")) targetKey = "secAprendi";
+          else if (text.includes("cost")) targetKey = "secCosto";
+          else if (text.includes("qued")) targetKey = "secQuedo";
+
+          if (targetKey) {
+            hasVlogHeadings = true;
+            const siblingsHtml: string[] = [];
+            let curr = heading.nextSibling;
+            while (curr && !(curr.nodeType === Node.ELEMENT_NODE && ["H2", "H3", "H4"].includes((curr as Element).tagName))) {
+              if (curr.nodeType === Node.ELEMENT_NODE) {
+                siblingsHtml.push((curr as Element).outerHTML);
+              } else if (curr.nodeType === Node.TEXT_NODE && curr.textContent?.trim()) {
+                siblingsHtml.push(`<p>${curr.textContent.trim()}</p>`);
+              }
+              curr = curr.nextSibling;
+            }
+            result[targetKey] = siblingsHtml.join("\n").trim();
+          }
+        });
+
+        if (hasVlogHeadings) {
+          return result;
+        }
+      }
+    } catch {
+      // Fallback si DOMParser arroja error
+    }
+  }
+
+  // 3. Fallback con expresiones regulares
+  const lower = rawHtml.toLowerCase();
+  const hasKeywords =
+    lower.includes("hicimos") ||
+    lower.includes("aprend") ||
+    lower.includes("cost") ||
+    lower.includes("qued");
+
+  if (hasKeywords) {
+    const h2Regex = /<h[2-4][^>]*>([\s\S]*?)<\/h[2-4]>/gi;
+    let match: RegExpExecArray | null;
+    const slices: { title: string; start: number; end: number }[] = [];
+
+    while ((match = h2Regex.exec(rawHtml)) !== null) {
+      slices.push({
+        title: match[1],
+        start: match.index,
+        end: match.index + match[0].length,
+      });
+    }
+
+    if (slices.length > 0) {
+      for (let i = 0; i < slices.length; i++) {
+        const slice = slices[i];
+        const nextStart = i + 1 < slices.length ? slices[i + 1].start : rawHtml.length;
+        const content = rawHtml.slice(slice.end, nextStart).trim();
+        const t = slice.title.toLowerCase();
+
+        if (t.includes("hicimos")) result.secHicimos = content;
+        else if (t.includes("aprend")) result.secAprendi = content;
+        else if (t.includes("cost")) result.secCosto = content;
+        else if (t.includes("qued")) result.secQuedo = content;
+      }
+      return result;
+    }
+  }
+
+  // Si no contiene encabezados de vlog, no perder nada: colocar todo en secHicimos
+  result.secHicimos = rawHtml.trim();
+  return result;
+}
 
 export const ALLOWED_HTML_TAGS = new Set([
   "p",

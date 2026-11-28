@@ -204,13 +204,16 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
     }
   };
 
-  // Extraer nombre de usuario o bienvenida
+  // Extraer nombre de usuario de forma dinámica desde la sesión activa
   const getUserDisplayName = () => {
-    if (!session?.email) return "Ivanna";
+    if (!session?.email) return null;
     const localPart = session.email.split("@")[0];
-    if (localPart.toLowerCase().includes("ivanna")) return "Ivanna";
-    return localPart.charAt(0).toUpperCase() + localPart.slice(1);
+    const nameOnly = localPart.split(/[._-]/)[0];
+    if (!nameOnly) return null;
+    return nameOnly.charAt(0).toUpperCase() + nameOnly.slice(1);
   };
+
+  const displayName = getUserDisplayName();
 
   return (
     <div className="dashboard-content">
@@ -220,7 +223,9 @@ export function DashboardView({ initialDateString }: DashboardViewProps) {
           <time className="welcome-date" dateTime={new Date().toISOString().split("T")[0]}>
             {initialDateString}
           </time>
-          <h1 className="welcome-title">Bienvenida, {getUserDisplayName()}</h1>
+          <h1 className="welcome-title">
+            {displayName ? `Bienvenida, ${displayName}` : "Bienvenida al CMS"}
+          </h1>
           <p className="welcome-desc">Gestiona el contenido de tus sitios web.</p>
         </div>
         {offlineNotice && (
